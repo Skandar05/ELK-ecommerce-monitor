@@ -9,10 +9,11 @@ def create_app():
     )
 
     # Configuration
-    app.config.from_object("app.config.development")
+    app.config.from_object("app.config")
+    
 
    
-    
+
  
 
     return app

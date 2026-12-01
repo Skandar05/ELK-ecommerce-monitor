@@ -4,7 +4,7 @@ metadata:
   name: logstash
   namespace: logcommerce
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: logstash
   ports:
