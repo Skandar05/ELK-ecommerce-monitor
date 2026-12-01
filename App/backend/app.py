@@ -1,46 +1,46 @@
 from contextlib import ExitStack
+import os
+from pathlib import Path
 
 from apiflask import APIFlask
 from flask import jsonify
 from dotenv import load_dotenv
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from src.config.elasticsearch import close_elasticsearch, connect_elasticsearch
 from src.config.MongoDB import close_mongodb, connect_mongodb
 from src.config.redis import close_redis, connect_redis
 from src.routes.healthRoute import health_check
+from src.routes.file_routes import file_bp
+from src.schemas.file_schema import HealthSchema
+from src.services.FileService import MAX_UPLOAD_BYTES
+
 
 load_dotenv()
 
 app = APIFlask(__name__)
+app.config["UPLOAD_FOLDER"] = os.getenv(
+    "UPLOAD_FOLDER",
+    str(Path(__file__).resolve().parent / "uploads"),
+)
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 1024 * 1024
+app.register_blueprint(file_bp)
 
-
-# Home route
-@app.route("/")
-def home():
-    return "Welcome to my Flask application!"
-
-# Health route
-@app.route("/api/health")
+@app.get("/api/health")
+@app.output(HealthSchema)
+@app.doc(responses={500: "A dependency health check failed"})
 def health():
-    return health_check()
+    result, status = health_check()
+    if status != 200:
+        response = jsonify(result)
+        response.status_code = status
+        return response
+    return result, status
 
-# Hello route
-@app.route("/api/hello")
-def hello():
-    return jsonify({
-        "message": "Hello from Flask!"
-    })
 
-# Users route
-@app.route("/api/users")
-def get_users():
-    users = [
-        {"id": 1, "name": "Ahmed"},
-        {"id": 2, "name": "Skandar"},
-        {"id": 3, "name": "Ali"}
-    ]
-
-    return jsonify(users)
+@app.errorhandler(RequestEntityTooLarge)
+def request_too_large(_error):
+    return {"error": "Request exceeds the 100 MB file upload limit"}, 413
 
 
 if __name__ == "__main__":

@@ -1,25 +1,26 @@
-from src.config.elasticsearch import connect_elasticsearch
-from src.config.MongoDB import connect_mongodb
-from src.config.redis import connect_redis
+from src.config import MongoDB, elasticsearch, redis
 
 
 def health_check():
     try:
-        # Check MongoDB connection
-        if connect_mongodb() is None:
-            raise RuntimeError("MongoDB connection failed")
-            # Check Elasticsearch connection
-        elif connect_elasticsearch() is None:
-            raise RuntimeError("Elasticsearch connection failed")
+        if MongoDB.mongo_client is None:
+            raise RuntimeError("MongoDB is not connected")
+        MongoDB.mongo_client.admin.command("ping")
 
-            # Check Redis connection
-        elif connect_redis() is None:
-            raise RuntimeError("Redis connection failed")
+        if elasticsearch.elasticsearch_client is None:
+            raise RuntimeError("Elasticsearch is not connected")
+        if not elasticsearch.elasticsearch_client.ping():
+            raise RuntimeError("Elasticsearch ping was unsuccessful")
 
-        else: 
+        if redis.redis_client is None:
+            raise RuntimeError("Redis is not connected")
+        if not redis.redis_client.ping():
+            raise RuntimeError("Redis ping was unsuccessful")
 
-        # Check Elasticsearch connection
-            return {"mongo": "healthy", "elasticsearch": "healthy", "redis": "healthy"}, 200
-
+        return {
+            "mongo": "healthy",
+            "elasticsearch": "healthy",
+            "redis": "healthy",
+        }, 200
     except Exception as e:
         return {"status": "unhealthy", "error": str(e)}, 500

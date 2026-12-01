@@ -1,5 +1,7 @@
 from apiflask import APIFlask
 
+
+
 def create_app():
     app = APIFlask(
         __name__,

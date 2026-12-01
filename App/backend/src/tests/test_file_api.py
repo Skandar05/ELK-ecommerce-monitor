@@ -1,0 +1,278 @@
+import io
+import os
+import tempfile
+import unittest
+from copy import deepcopy
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from bson import ObjectId
+
+from app import app
+from src.config import MongoDB
+
+
+class MemoryCursor(list):
+    def sort(self, key, direction):
+        return MemoryCursor(sorted(
+            self,
+            key=lambda document: document.get(key, datetime.min.replace(tzinfo=timezone.utc)),
+            reverse=direction < 0,
+        ))
+
+
+class MemoryCollection:
+    def __init__(self):
+        self.documents = {}
+
+    def insert_one(self, document):
+        object_id = ObjectId()
+        stored = deepcopy(document)
+        stored["_id"] = object_id
+        self.documents[object_id] = stored
+        return SimpleNamespace(inserted_id=object_id)
+
+    def find(self):
+        return MemoryCursor(deepcopy(list(self.documents.values())))
+
+    def find_one(self, query):
+        document = self.documents.get(query["_id"])
+        return deepcopy(document) if document else None
+
+    def update_one(self, query, update):
+        document = self.documents.get(query["_id"])
+        if document is None:
+            return SimpleNamespace(matched_count=0)
+        document.update(deepcopy(update["$set"]))
+        return SimpleNamespace(matched_count=1)
+
+    def delete_one(self, query):
+        deleted = self.documents.pop(query["_id"], None)
+        return SimpleNamespace(deleted_count=1 if deleted else 0)
+
+
+class MemoryDatabase:
+    def __init__(self):
+        self.collection = MemoryCollection()
+
+    def __getitem__(self, name):
+        if name != "files":
+            raise AssertionError(f"Unexpected collection: {name}")
+        return self.collection
+
+
+class FileApiTests(unittest.TestCase):
+    def setUp(self):
+        self.database = MemoryDatabase()
+        self.database_patch = patch.object(MongoDB, "db", self.database)
+        self.database_patch.start()
+        self.addCleanup(self.database_patch.stop)
+
+        temporary_directory = tempfile.TemporaryDirectory()
+        self.upload_directory = temporary_directory.name
+        self.addCleanup(temporary_directory.cleanup)
+        self.upload_config_patch = patch.dict(
+            app.config,
+            {"UPLOAD_FOLDER": self.upload_directory},
+        )
+        self.upload_config_patch.start()
+        self.addCleanup(self.upload_config_patch.stop)
+
+        self.client = app.test_client()
+
+    def upload(self, path="/api/v1/files/", filename="orders.json", content=b'{"id": 1}'):
+        return self.client.post(
+            path,
+            data={"file": (io.BytesIO(content), filename)},
+            content_type="multipart/form-data",
+        )
+
+    def create_file(self, path="/api/v1/files/", filename="orders.json", content=b'{"id": 1}'):
+        response = self.upload(path=path, filename=filename, content=content)
+        self.assertEqual(response.status_code, 201, response.get_json())
+        return response.get_json()["id"]
+
+    def test_rest_upload_list_get_update_delete_flow(self):
+        response = self.upload()
+        self.assertEqual(response.status_code, 201, response.get_json())
+        uploaded = response.get_json()
+        file_id = uploaded["id"]
+        self.assertEqual(uploaded["file"]["NbLog"], 1)
+        self.assertEqual(uploaded["file"]["status"], "waiting")
+        self.assertEqual(uploaded["file"]["filename"], "orders.json")
+        self.assertEqual(uploaded["file"]["format"], "json")
+        self.assertEqual(uploaded["file"]["taille"], len(b'{"id": 1}'))
+        self.assertTrue(uploaded["file"]["importDate"].endswith("+00:00"))
+
+        stored_document = self.database.collection.find_one({"_id": ObjectId(file_id)})
+        stored_path = os.path.join(self.upload_directory, stored_document["storageName"])
+        self.assertTrue(os.path.isfile(stored_path))
+
+        listed = self.client.get("/api/v1/files/")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(len(listed.get_json()), 1)
+
+        retrieved = self.client.get(f"/api/v1/files/{file_id}")
+        self.assertEqual(retrieved.status_code, 200)
+        self.assertEqual(retrieved.get_json()["status"], "waiting")
+
+        updated = self.client.patch(
+            f"/api/v1/files/{file_id}",
+            json={"status": "processing"},
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.get_json()["file"]["status"], "processing")
+
+        put_response = self.client.put(
+            f"/api/v1/files/{file_id}",
+            json={"status": "completed"},
+        )
+        self.assertEqual(put_response.status_code, 200)
+        self.assertEqual(put_response.get_json()["file"]["status"], "completed")
+
+        deleted = self.client.delete(f"/api/v1/files/{file_id}")
+        self.assertEqual(deleted.status_code, 200)
+        self.assertFalse(os.path.exists(stored_path))
+        self.assertEqual(self.client.get(f"/api/v1/files/{file_id}").status_code, 404)
+
+    def test_legacy_routes_remain_available_for_upload_and_crud(self):
+        file_id = self.create_file("/api/v1/files/Add")
+        self.assertEqual(self.client.get("/api/v1/files/GetAll").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/v1/files/get/{file_id}").status_code, 200)
+        self.assertEqual(
+            self.client.delete(f"/api/v1/files/delete/{file_id}").status_code,
+            200,
+        )
+
+    def test_json_csv_and_txt_record_counts(self):
+        cases = [
+            ("array.json", b'[{"id": 1}, {"id": 2}]', 2),
+            ("lines.json", b'{"id": 1}\n{"id": 2}\n', 2),
+            ("orders.csv", b"id,event\n1,created\n2,paid\n", 2),
+            ("orders.txt", b"first log\n\n second log \n", 2),
+        ]
+        for filename, content, expected_count in cases:
+            with self.subTest(filename=filename):
+                response = self.upload(filename=filename, content=content)
+                self.assertEqual(response.status_code, 201, response.get_json())
+                self.assertEqual(response.get_json()["file"]["NbLog"], expected_count)
+                self.assertEqual(
+                    response.get_json()["file"]["format"],
+                    filename.rsplit(".", 1)[1],
+                )
+
+    def test_invalid_uploads_and_size_limit(self):
+        invalid_uploads = [
+            ("unsupported.pdf", b"not supported"),
+            ("invalid.json", b"{bad json"),
+            ("invalid.txt", b"\xff"),
+        ]
+        for filename, content in invalid_uploads:
+            with self.subTest(filename=filename):
+                response = self.upload(filename=filename, content=content)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("error", response.get_json())
+
+        with patch("src.services.FileService.MAX_UPLOAD_BYTES", 3):
+            oversized = self.upload(filename="large.txt", content=b"four")
+        self.assertEqual(oversized.status_code, 413)
+
+    def test_missing_upload_is_documented_validation_error(self):
+        response = self.client.post("/api/v1/files/", data={})
+        self.assertEqual(response.status_code, 422)
+
+    def test_missing_and_invalid_ids_return_not_found(self):
+        for path in (
+            "/api/v1/files/not-an-object-id",
+            f"/api/v1/files/{ObjectId()}",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+                self.assertEqual(self.client.delete(path).status_code, 404)
+                self.assertEqual(
+                    self.client.patch(path, json={"status": "failed"}).status_code,
+                    404,
+                )
+
+    def test_update_only_allows_valid_status_values(self):
+        file_id = self.create_file()
+        for payload in ({}, {"status": "unknown"}, {"NbLog": 15}):
+            with self.subTest(payload=payload):
+                response = self.client.patch(f"/api/v1/files/{file_id}", json=payload)
+                self.assertIn(response.status_code, (400, 422))
+
+    def test_openapi_documents_upload_and_file_routes(self):
+        response = self.client.get("/openapi.json")
+        self.assertEqual(response.status_code, 200)
+        spec = response.get_json()
+        self.assertIn("/api/v1/files/", spec["paths"])
+        upload_operation = spec["paths"]["/api/v1/files/"]["post"]
+        self.assertIn("multipart/form-data", upload_operation["requestBody"]["content"])
+        upload_schema = upload_operation["requestBody"]["content"]["multipart/form-data"]["schema"]
+        if "$ref" in upload_schema:
+            schema_name = upload_schema["$ref"].rsplit("/", 1)[-1]
+            upload_schema = spec["components"]["schemas"][schema_name]
+        self.assertEqual(upload_schema["properties"]["file"]["format"], "binary")
+        legacy_upload = spec["paths"]["/api/v1/files/Add"]["post"]
+        self.assertIn("multipart/form-data", legacy_upload["requestBody"]["content"])
+        self.assertIn("/api/v1/files/{file_id}", spec["paths"])
+        self.assertIn("/api/health", spec["paths"])
+        self.assertTrue({"get", "put", "patch", "delete"}.issubset(
+            spec["paths"]["/api/v1/files/{file_id}"]
+        ))
+        self.assertEqual(self.client.get("/docs").status_code, 200)
+
+    def test_health_route_reports_dependencies(self):
+        mongo_client = SimpleNamespace(
+            admin=SimpleNamespace(command=lambda command: {"ok": 1})
+        )
+        with (
+            patch("src.routes.healthRoute.MongoDB.mongo_client", mongo_client),
+            patch("src.routes.healthRoute.elasticsearch.elasticsearch_client",
+                  SimpleNamespace(ping=lambda: True)),
+            patch("src.routes.healthRoute.redis.redis_client",
+                  SimpleNamespace(ping=lambda: True)),
+        ):
+            response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {
+            "mongo": "healthy",
+            "elasticsearch": "healthy",
+            "redis": "healthy",
+        })
+
+    def test_health_route_reports_dependency_failure(self):
+        with patch("src.routes.healthRoute.MongoDB.mongo_client", None):
+            response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.get_json()["status"], "unhealthy")
+
+    def test_database_errors_return_json_server_errors_and_cleanup_upload(self):
+        class BrokenDatabase:
+            def __getitem__(self, name):
+                raise RuntimeError("database unavailable")
+
+        file_id = self.create_file()
+        with patch.object(MongoDB, "db", BrokenDatabase()):
+            with self.assertLogs("src.controllers.file_controller", level="ERROR") as logs:
+                responses = [
+                    self.upload(filename="another.txt", content=b"log"),
+                    self.client.get("/api/v1/files/"),
+                    self.client.get(f"/api/v1/files/{file_id}"),
+                    self.client.patch(
+                        f"/api/v1/files/{file_id}",
+                        json={"status": "failed"},
+                    ),
+                    self.client.delete(f"/api/v1/files/{file_id}"),
+                ]
+        self.assertEqual(len(logs.records), 5)
+        self.assertEqual(len(os.listdir(self.upload_directory)), 1)
+        for response in responses:
+            with self.subTest(response=response.get_json()):
+                self.assertEqual(response.status_code, 500)
+                self.assertIn("error", response.get_json())
+
+
+if __name__ == "__main__":
+    unittest.main()
