@@ -1,0 +1,138 @@
+{
+  "index_patterns": [
+    "logs-ecom-*"
+  ],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "properties": {
+        "@timestamp": {
+          "type": "date"
+        },
+        "amount": {
+          "type": "scaled_float",
+          "scaling_factor": 100
+        },
+        "country": {
+          "type": "keyword"
+        },
+        "currency": {
+          "type": "keyword"
+        },
+        "db_latency_ms": {
+          "type": "long"
+        },
+        "endpoint": {
+          "type": "keyword"
+        },
+        "environment": {
+          "type": "keyword"
+        },
+        "event_id": {
+          "type": "keyword"
+        },
+        "event_type": {
+          "type": "keyword"
+        },
+        "extra_data": {
+          "type": "object",
+          "dynamic": true
+        },
+        "host_name": {
+          "type": "keyword"
+        },
+        "http_method": {
+          "type": "keyword"
+        },
+        "http_status": {
+          "type": "short"
+        },
+        "ip_address": {
+          "type": "ip"
+        },
+        "is_bot": {
+          "type": "boolean"
+        },
+        "is_suspicious": {
+          "type": "boolean"
+        },
+        "level": {
+          "type": "keyword"
+        },
+        "message": {
+          "type": "text",
+          "fields": {
+            "raw": {
+              "type": "keyword",
+              "ignore_above": 512
+            }
+          }
+        },
+        "order_id": {
+          "type": "keyword"
+        },
+        "payment_id": {
+          "type": "keyword"
+        },
+        "payment_method": {
+          "type": "keyword"
+        },
+        "processing_time_ms": {
+          "type": "long"
+        },
+        "product_id": {
+          "type": "keyword"
+        },
+        "product_name": {
+          "type": "text",
+          "fields": {
+            "raw": {
+              "type": "keyword",
+              "ignore_above": 256
+            }
+          }
+        },
+        "response_time_ms": {
+          "type": "long"
+        },
+        "service": {
+          "type": "keyword"
+        },
+        "session_id": {
+          "type": "keyword"
+        },
+        "source_file": {
+          "type": "keyword"
+        },
+        "source_format": {
+          "type": "keyword"
+        },
+        "status": {
+          "type": "keyword"
+        },
+        "tags": {
+          "type": "keyword"
+        },
+        "upload_id": {
+          "type": "keyword"
+        },
+        "user_agent": {
+          "type": "text",
+          "fields": {
+            "raw": {
+              "type": "keyword",
+              "ignore_above": 512
+            }
+          }
+        },
+        "user_id": {
+          "type": "keyword"
+        }
+      }
+    }
+  }
+}

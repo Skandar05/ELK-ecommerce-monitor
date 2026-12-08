@@ -57,6 +57,11 @@ class MessageSchema(Schema):
     message = String(required=True)
 
 
+class StreamFileResponseSchema(Schema):
+    message = String(required=True)
+    streamed = Integer(required=True)
+
+
 class HealthSchema(Schema):
     mongo = String(required=True)
     elasticsearch = String(required=True)

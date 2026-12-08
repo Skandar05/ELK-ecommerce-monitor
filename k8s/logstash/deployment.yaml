@@ -13,6 +13,24 @@ spec:
       labels:
         app: logstash
     spec:
+      initContainers:
+        - name: install-elasticsearch-template
+          image: curlimages/curl:8.12.1
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until curl --fail --silent http://elasticsearch:9200/; do
+                sleep 2
+              done
+              curl --fail --show-error --silent \
+                -X PUT http://elasticsearch:9200/_index_template/logs-ecom-template \
+                -H 'Content-Type: application/json' \
+                --data-binary @/template/index-template.json
+          volumeMounts:
+            - name: index-template
+              mountPath: /template
+              readOnly: true
       securityContext:
         fsGroup: 1000
       containers:
@@ -38,8 +56,14 @@ spec:
             - name: pipeline
               mountPath: /usr/share/logstash/pipeline
               readOnly: true
+            - name: pipeline-settings
+              mountPath: /usr/share/logstash/config/pipelines.yml
+              subPath: pipelines.yml
+              readOnly: true
             - name: data
               mountPath: /usr/share/logstash/data
+            - name: data
+              mountPath: /logs
           startupProbe:
             tcpSocket:
               port: monitoring
@@ -59,6 +83,12 @@ spec:
         - name: pipeline
           configMap:
             name: logstash-pipeline
+        - name: pipeline-settings
+          configMap:
+            name: logstash-pipeline
         - name: data
           persistentVolumeClaim:
             claimName: logstash-data
+        - name: index-template
+          configMap:
+            name: elasticsearch-index-template

@@ -17,3 +17,7 @@ resources:
   - redis/pvc.yaml
   - redis/service.yaml
   - redis/statefulset.yaml
+configMapGenerator:
+  - name: elasticsearch-index-template
+    files:
+      - elasticsearch/index-template.json

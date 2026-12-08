@@ -9,3 +9,6 @@ configMapGenerator:
     files:
       - pipeline/csv.conf
       - pipeline/json.conf
+      - pipeline/pipelines.yml
+      - pipeline/tcp.conf
+      - pipeline/txt.conf

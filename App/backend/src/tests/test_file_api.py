@@ -1,11 +1,12 @@
 import io
+import json
 import os
 import tempfile
 import unittest
 from copy import deepcopy
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from bson import ObjectId
 
@@ -136,13 +137,125 @@ class FileApiTests(unittest.TestCase):
         self.assertFalse(os.path.exists(stored_path))
         self.assertEqual(self.client.get(f"/api/v1/files/{file_id}").status_code, 404)
 
-    def test_legacy_routes_remain_available_for_upload_and_crud(self):
-        file_id = self.create_file("/api/v1/files/Add")
-        self.assertEqual(self.client.get("/api/v1/files/GetAll").status_code, 200)
-        self.assertEqual(self.client.get(f"/api/v1/files/get/{file_id}").status_code, 200)
+    def test_legacy_routes_are_not_exposed(self):
+        file_id = self.create_file()
+        self.assertEqual(self.client.post("/api/v1/files/Add", data={}).status_code, 405)
+        self.assertEqual(self.client.get("/api/v1/files/GetAll").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/v1/files/get/{file_id}").status_code, 404)
         self.assertEqual(
             self.client.delete(f"/api/v1/files/delete/{file_id}").status_code,
-            200,
+            404,
+        )
+
+    def test_streams_json_lines_to_logstash_and_completes_file(self):
+        content = b'{"event_id":"event-1"}\n{"event_id":"event-2"}\n'
+        file_id = self.create_file(filename="events.json", content=content)
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+
+        with (
+            patch("src.controllers.log_stream_controller.socket.create_connection",
+                  return_value=connection) as connect,
+            patch.dict(os.environ, {"LOGSTASH_HOST": "logstash", "LOGSTASH_PORT": "5000"}),
+        ):
+            response = self.client.post(f"/api/v1/files/{file_id}/stream")
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(response.get_json()["streamed"], 2)
+        connect.assert_called_once_with(("logstash", 5000), timeout=10)
+        events = [
+            json.loads(call.args[0])
+            for call in connection.sendall.call_args_list
+        ]
+        self.assertEqual([event["event_id"] for event in events], ["event-1", "event-2"])
+        self.assertTrue(all(event["source_format"] == "json" for event in events))
+        self.assertTrue(all(event["source_file"] == "events.json" for event in events))
+        self.assertEqual(
+            self.client.get(f"/api/v1/files/{file_id}").get_json()["status"],
+            "completed",
+        )
+
+    def test_streams_json_arrays_as_individual_records(self):
+        file_id = self.create_file(
+            filename="events.json",
+            content=b'[{"event_id":"event-1"}, {"event_id":"event-2"}]',
+        )
+        connection = MagicMock()
+        connection.__enter__.return_value = connection
+
+        with patch(
+            "src.controllers.log_stream_controller.socket.create_connection",
+            return_value=connection,
+        ):
+            response = self.client.post(f"/api/v1/files/{file_id}/stream")
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        events = [
+            json.loads(call.args[0])
+            for call in connection.sendall.call_args_list
+        ]
+        self.assertEqual([event["event_id"] for event in events], ["event-1", "event-2"])
+
+    def test_streams_csv_and_text_records_as_json_lines(self):
+        cases = [
+            (
+                "orders.csv",
+                b"event_id,amount,is_bot,tags,extra_data\n"
+                b'event-1,12.5,False,one,"{""page"":""home""}"\n',
+                "csv",
+            ),
+            ("events.txt", b"first event\n\nsecond event\n", "txt"),
+        ]
+
+        for filename, content, expected_format in cases:
+            with self.subTest(filename=filename):
+                file_id = self.create_file(filename=filename, content=content)
+                connection = MagicMock()
+                connection.__enter__.return_value = connection
+                with patch(
+                    "src.controllers.log_stream_controller.socket.create_connection",
+                    return_value=connection,
+                ):
+                    response = self.client.post(f"/api/v1/files/{file_id}/stream")
+
+                self.assertEqual(response.status_code, 200, response.get_json())
+                events = [
+                    json.loads(call.args[0])
+                    for call in connection.sendall.call_args_list
+                ]
+                self.assertEqual(
+                    response.get_json()["streamed"],
+                    1 if expected_format == "csv" else 2,
+                )
+                self.assertTrue(all(
+                    event["source_format"] == expected_format for event in events
+                ))
+                if expected_format == "csv":
+                    self.assertEqual(events[0]["amount"], 12.5)
+                    self.assertIs(events[0]["is_bot"], False)
+                    self.assertEqual(events[0]["tags"], ["one"])
+                    self.assertEqual(events[0]["extra_data"], {"page": "home"})
+                else:
+                    self.assertEqual(
+                        [event["message"] for event in events],
+                        ["first event", "second event"],
+                    )
+
+    def test_logstash_connection_failure_marks_file_failed(self):
+        file_id = self.create_file()
+        with (
+            patch(
+                "src.controllers.log_stream_controller.socket.create_connection",
+                side_effect=OSError("connection refused"),
+            ),
+            self.assertLogs("src.controllers.log_stream_controller", level="ERROR"),
+        ):
+            response = self.client.post(f"/api/v1/files/{file_id}/stream")
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(
+            self.client.get(f"/api/v1/files/{file_id}").get_json()["status"],
+            "failed",
         )
 
     def test_json_csv_and_txt_record_counts(self):
@@ -214,13 +327,14 @@ class FileApiTests(unittest.TestCase):
             schema_name = upload_schema["$ref"].rsplit("/", 1)[-1]
             upload_schema = spec["components"]["schemas"][schema_name]
         self.assertEqual(upload_schema["properties"]["file"]["format"], "binary")
-        legacy_upload = spec["paths"]["/api/v1/files/Add"]["post"]
-        self.assertIn("multipart/form-data", legacy_upload["requestBody"]["content"])
         self.assertIn("/api/v1/files/{file_id}", spec["paths"])
         self.assertIn("/api/health", spec["paths"])
         self.assertTrue({"get", "put", "patch", "delete"}.issubset(
             spec["paths"]["/api/v1/files/{file_id}"]
         ))
+        self.assertIn("/api/v1/files/{file_id}/stream", spec["paths"])
+        self.assertNotIn("/api/v1/files/Add", spec["paths"])
+        self.assertNotIn("/api/v1/files/GetAll", spec["paths"])
         self.assertEqual(self.client.get("/docs").status_code, 200)
 
     def test_health_route_reports_dependencies(self):
