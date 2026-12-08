@@ -1,0 +1,87 @@
+from apiflask import APIBlueprint, Schema
+from apiflask.fields import Boolean, Integer, List, Nested, Raw, String
+from marshmallow import validate
+
+from src.controllers.SearchLogController import search_logs as search_logs_controller
+
+
+class SearchLogQuerySchema(Schema):
+    q = String(
+        load_default="",
+        metadata={"description": "Plain-text search across message, product name, and user agent."},
+    )
+    service = String()
+    message = String(
+        metadata={"description": "Phrase filter on the log message."},
+    )
+    level = String()
+    event_type = String()
+    environment = String()
+    country = String()
+    status = String()
+    source_format = String()
+    user_id = String()
+    session_id = String()
+    product_id = String()
+    order_id = String()
+    payment_id = String()
+    payment_method = String()
+    currency = String()
+    http_method = String()
+    http_status = Integer()
+    ip_address = String()
+    is_bot = Boolean()
+    is_suspicious = Boolean()
+    start = String(
+        data_key="from",
+        metadata={"description": "Inclusive @timestamp lower bound."},
+    )
+    end = String(
+        data_key="to",
+        metadata={"description": "Inclusive @timestamp upper bound."},
+    )
+    page = Integer(
+        load_default=1,
+        validate=validate.Range(min=1),
+        metadata={"description": "1-based result page."},
+    )
+    size = Integer(
+        load_default=25,
+        validate=validate.Range(min=1, max=100),
+        metadata={"description": "Page size (1-100)."},
+    )
+
+
+class SearchLogResultSchema(Schema):
+    id = String(required=True)
+    index = String(required=True)
+    source = Raw(required=True)
+
+
+class SearchLogsResponseSchema(Schema):
+    total = Integer(required=True)
+    page = Integer(required=True)
+    size = Integer(required=True)
+    pages = Integer(required=True)
+    results = List(Nested(SearchLogResultSchema), required=True)
+
+
+search_log_bp = APIBlueprint(
+    "search_logs",
+    __name__,
+    url_prefix="/api/v1/logs",
+    tag="Logs",
+)
+
+
+@search_log_bp.get("/search")
+@search_log_bp.input(SearchLogQuerySchema, location="query")
+@search_log_bp.output(SearchLogsResponseSchema)
+@search_log_bp.doc(responses={
+    400: "Invalid search filters, date range, or pagination",
+    422: "Invalid search parameters",
+    502: "Elasticsearch search failed",
+    503: "Elasticsearch is not available",
+})
+def search_logs(query_data):
+    return search_logs_controller(query_data)

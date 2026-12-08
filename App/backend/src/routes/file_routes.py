@@ -4,7 +4,6 @@ from src.controllers.file_controller import (
     delete_file as delete_file_controller,
     get_file as get_file_controller,
     get_files as get_files_controller,
-    update_file as update_file_controller,
     upload_file as upload_file_controller,
 )
 from src.controllers.log_stream_controller import (
@@ -55,19 +54,6 @@ def get_files():
 def get_file(file_id):
     return get_file_controller(file_id)
 
-
-@file_bp.patch("/<file_id>")
-@file_bp.put("/<file_id>")
-@file_bp.input(FileStatusUpdateSchema, location="json")
-@file_bp.output(UpdateFileResponseSchema)
-@file_bp.doc(responses={
-    400: "Invalid status update",
-    404: "File not found",
-    422: "Missing or invalid status",
-    500: "File status could not be updated",
-})
-def update_file(file_id, json_data):
-    return update_file_controller(file_id, json_data)
 
 
 @file_bp.delete("/<file_id>")

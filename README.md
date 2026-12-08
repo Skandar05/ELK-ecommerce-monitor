@@ -107,6 +107,12 @@ Après l'upload, `POST /api/v1/files/{file_id}/stream` envoie les événements J
 CSV ou TXT à Logstash via TCP ; Elasticsearch les indexe de manière asynchrone.
 Le statut du fichier passe à `processing`, puis à `completed` ou `failed`.
 
+La recherche plein texte est disponible via `GET /api/v1/logs/search`. Le
+paramètre `q` recherche dans le message, le nom du produit et l'agent utilisateur ;
+les paramètres `service`, `message`, `level`, `event_type`, `country`, `status`,
+`from` et `to` ajoutent des filtres. `page` et `size` contrôlent la pagination
+(taille maximale : 100 résultats).
+
 Les logs JSON peuvent être un objet, un tableau d'objets ou du JSON Lines. Le
 nombre de logs CSV exclut la ligne d'en-tête ; pour TXT, seules les lignes non
 vides sont comptées.
