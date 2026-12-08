@@ -48,9 +48,9 @@ curl.exe -i "http://127.0.0.1:5000/api/v1/files/$fileId"
 | Scenario | Observed |
 | --- | --- |
 | Retrieve a fresh upload | `200` and the same metadata as the upload response |
-| Retrieve after a successful Logstash send | `200` with `status: completed` |
+| Retrieve after the generated file was streamed to Logstash | `200` with `status: completed` |
 | Retrieve using malformed, nonexistent or deleted ID | `404` |
-| Database unavailable in the application process | `500` with the documented error message |
-| Automatic `HEAD` and `OPTIONS` | Both returned `200` for an existing ID. `OPTIONS` listed `GET`, `HEAD`, `DELETE` and `OPTIONS`. |
+| Database access failure | `500` with the documented error message |
+| Automatic `HEAD` and `OPTIONS` | Both returned `200` for an existing ID. `HEAD` had an empty body. |
 
 [Route](../App/backend/src/routes/file_routes.py#L51) · [Response schema](../App/backend/src/schemas/file_schema.py) · [Audit report](README.md)

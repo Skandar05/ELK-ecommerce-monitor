@@ -140,6 +140,28 @@ class SearchLogApiTests(unittest.TestCase):
             "Elasticsearch is not available",
         )
 
+    def test_search_reports_unexpected_elasticsearch_failure(self):
+        elasticsearch_client = MagicMock()
+        elasticsearch_client.search.side_effect = RuntimeError("unexpected failure")
+
+        with (
+            patch(
+                "src.config.elasticsearch.elasticsearch_client",
+                elasticsearch_client,
+            ),
+            self.assertLogs(
+                "src.controllers.SearchLogController",
+                level="ERROR",
+            ),
+        ):
+            response = self.client.get("/api/v1/logs/search")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(
+            response.get_json()["error"],
+            "Failed to search logs",
+        )
+
     def test_search_maps_invalid_elasticsearch_query_to_bad_request(self):
         elasticsearch_client = MagicMock()
         elasticsearch_client.search.side_effect = ApiError(
@@ -171,6 +193,7 @@ class SearchLogApiTests(unittest.TestCase):
         parameter_names = {parameter["name"] for parameter in operation["parameters"]}
         self.assertTrue({"q", "service", "message", "from", "to", "page", "size"}
                         .issubset(parameter_names))
+        self.assertIn("500", operation["responses"])
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ curl.exe -i http://127.0.0.1:5000/docs
 
 | Scenario | Observed |
 | --- | --- |
-| Fetch Swagger UI HTML directly from the backend | `200`, correct content type and `SwaggerUIBundle` initializer |
+| Fetch Swagger UI from the Flask test client | `200` |
 | Automatic `HEAD` and `OPTIONS` | Both returned `200`. `HEAD` had an empty body. |
 
 The audit verified the HTML and OpenAPI responses independently. Its scope ended at HTTP delivery, before browser loading of the external UI assets.

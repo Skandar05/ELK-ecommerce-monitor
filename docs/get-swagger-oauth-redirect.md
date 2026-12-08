@@ -18,8 +18,8 @@ curl.exe -i http://127.0.0.1:5000/docs/oauth2-redirect
 
 | Scenario | Observed |
 | --- | --- |
-| Fetch callback HTML directly from the backend | `200`, correct content type and callback script present |
-| Automatic `HEAD` and `OPTIONS` | Both returned `200`. `HEAD` had an empty body. |
+| Fetch callback HTML from the Flask test client | `200` |
+| OAuth token exchange | Not attempted; no provider credentials were used. |
 
 The audit covered the callback page response. Provider authentication and token exchange were outside the HTTP checks.
 

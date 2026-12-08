@@ -1,6 +1,6 @@
 # GET /api/health
 
-**Audit result · Passed**
+**Audit result · Passed in route tests**
 
 Checks MongoDB, Elasticsearch and Redis in that order. The first unsuccessful check returns an unhealthy response. The readiness check covers those three connections.
 
@@ -23,12 +23,12 @@ The request takes no parameters or body.
 
 | Scenario | Observed |
 | --- | --- |
-| Running MongoDB, Elasticsearch and Redis | `200` with all three services marked `healthy` |
+| Healthy dependency clients | `200` with all three services marked `healthy` |
 | MongoDB client unavailable | `500` with `MongoDB is not connected` |
 | Elasticsearch client unavailable | `500` with `Elasticsearch is not connected` |
 | Redis client unavailable | `500` with `Redis is not connected` |
 | Automatic `HEAD` and `OPTIONS` | Both returned `200`. `HEAD` had an empty body. |
 
-The test harness cleared one client at a time to exercise the three unhealthy responses.
+The test harness supplied healthy clients and then cleared each client in turn to exercise the unhealthy responses. The health checks were not run against live MongoDB or Redis credentials in this audit.
 
 [Route registration](../App/backend/app.py#L31) · [Dependency checks](../App/backend/src/routes/healthRoute.py) · [Audit report](README.md)

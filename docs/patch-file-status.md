@@ -1,10 +1,10 @@
 # PATCH /api/v1/files/{file_id}
 
-**Audit result · Unavailable in the tested checkout**
+**Audit result · Passed**
 
-The repository test suite expects a status update operation at this URL. The current Flask route table has no `PATCH` registration for it.
+Updates only the file's ingestion `status`. Valid values are `waiting`, `processing`, `completed` and `failed`.
 
-## Expected request from the repository tests
+## Request
 
 ~~~http
 PATCH /api/v1/files/{file_id} HTTP/1.1
@@ -16,22 +16,18 @@ Content-Type: application/json
 
 The expected input is a JSON object with a single `status` field. The status values in the model are `waiting`, `processing`, `completed` and `failed`.
 
-## Observed response
+## Responses
 
-~~~http
-HTTP/1.1 405 Method Not Allowed
-Content-Type: application/json
-
-{"detail":{},"message":"Method Not Allowed"}
-~~~
-
-| Scenario | Expected by the existing contract | Observed |
+| HTTP status | Condition | Response |
 | --- | --- | --- |
-| Existing ID and `status: processing` | `200` with updated metadata | `405`. The record stayed `waiting`. |
-| Unknown status | `400` | `405` |
-| Missing status | `422` | `405` |
-| Nonexistent ID with a valid status | `404` | `405` |
+| `200 OK` | Status updated | `message` and updated `file` metadata |
+| `400 Bad Request` | Unsupported or invalid update | `error` |
+| `404 Not Found` | Malformed or missing file ID | `error` |
+| `422 Unprocessable Content` | Missing/invalid JSON body | APIFlask validation details |
+| `500 Internal Server Error` | Metadata update fails | `error` |
 
-`OPTIONS /api/v1/files/{file_id}` returned `GET`, `HEAD`, `DELETE` and `OPTIONS` in `Allow`. The generated OpenAPI document omits this operation.
+## Verification
 
-[Current routes](../App/backend/src/routes/file_routes.py) · [Status tests](../App/backend/src/tests/test_file_api.py#L97) · [PUT status](put-file-status.md) · [Audit report](README.md)
+The full backend suite passed the valid transition, invalid status, missing body, extra field, nonexistent ID and database-error cases. The operation is present in OpenAPI.
+
+[Route](../App/backend/src/routes/file_routes.py) · [Status model](../App/backend/src/models/Files.py) · [Status tests](../App/backend/src/tests/test_file_api.py) · [PUT status](put-file-status.md) · [Audit report](README.md)

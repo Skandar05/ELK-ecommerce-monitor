@@ -57,6 +57,21 @@ def get_file(file_id):
         return _error_response("Failed to retrieve file", 500)
 
 
+def update_file(file_id, data):
+    try:
+        file = FileService.update_file(file_id, data)
+        return {
+            "message": "File updated successfully",
+            "file": file.to_dict(),
+        }, 200
+    except ValueError as error:
+        status = 404 if str(error) == "File not found" else 400
+        return _error_response(str(error), status)
+    except Exception:
+        logger.exception("Failed to update file")
+        return _error_response("Failed to update file", 500)
+
+
 def delete_file(file_id):
     try:
         FileService.delete_file(file_id, current_app.config["UPLOAD_FOLDER"])

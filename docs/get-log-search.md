@@ -1,6 +1,6 @@
 # GET /api/v1/logs/search
 
-**Audit result · Queries passed against indexed records. Streamed fixtures had no searchable records.**
+**Audit result · Passed**
 
 Searches the Elasticsearch index pattern `logs-ecom-*`. Results are ordered by relevance, then by `@timestamp` descending. All query parameters are optional. An unfiltered request matches all records in the index pattern.
 
@@ -59,20 +59,13 @@ Example `200` response with zero matches.
 
 | Scenario | Observed |
 | --- | --- |
-| Default search with data indexed directly in Elasticsearch | `200` with page `1`, size `25` and all five seeded records, including the deletion test record |
-| Text in message, product name or user agent | `200` and the expected document IDs |
-| Combined exact filters, including boolean and integer fields | `200` and the two matching IDs in descending timestamp order |
-| Phrase and equal `from` / `to` bounds | `200`. An event exactly on both bounds was included. |
-| Three matches with size 2 | Two IDs on page 1, one on page 2 and zero on page 3. All pages reported `total: 3` and `pages: 2`. |
-| No matches, unused index pattern or reversed date bounds | `200` with an empty result array |
-| Unknown query parameter | Ignored in the tested request |
-| Invalid page, size, integer or boolean | `422` with field-level details |
-| Malformed timestamp or IP address against mapped indices | `400` |
-| `page=100&size=100`, then `page=101&size=100` | `200` within the window, then `400` above it |
-| Missing client, refused connection, malformed upstream response | `503`, `502` and `500` respectively |
-| Automatic `HEAD` and `OPTIONS` | Both returned `200`. `HEAD` had an empty body. |
-| Search for the two timestamped records sent through Logstash | `200` with `total: 0`. The records failed to index. |
+| Text query combined with exact service and HTTP-status filters against live Elasticsearch | `200`, with the expected single matching document |
+| Text filters, date bounds, pagination, defaults and no-match behavior | Passed in the backend search tests |
+| Invalid page size, result window, Elasticsearch query and unavailable client | `422`, `400`, `400` and `503` as expected |
+| Unexpected search response shape | `500` with `{"error":"Failed to search logs"}` |
+| OpenAPI response documentation | Includes `200`, `400`, `422`, `500`, `502` and `503` |
+| Automatic `HEAD` with a test Elasticsearch client | `200` with an empty body |
 
-The OpenAPI operation lists `200`, `400`, `422`, `502` and `503`. The injected unexpected-response case exercised the additional `500` fallback.
+The live search used a temporary data stream matching `logs-ecom-*`; it was deleted after the test. The live cluster does not have the repository's `logs-ecom-template`, so a normal index write to that pattern is currently captured by Elasticsearch's built-in data-stream template. This is a deployment mismatch, not a search-handler failure.
 
 [Route and schemas](../App/backend/src/routes/SearchLogRoutes.py) · [Query implementation](../App/backend/src/controllers/SearchLogController.py) · [Ingestion results](post-stream-file.md) · [Audit report](README.md)

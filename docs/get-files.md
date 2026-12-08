@@ -23,11 +23,10 @@ Each array item uses the same fields as the file detail endpoint. [File metadata
 
 | Scenario | Observed |
 | --- | --- |
-| Empty MongoDB collection | `200` with `[]` |
-| Five uploaded files | `200` with all five IDs and newest-first ordering |
-| List after deleting a test upload | `200` with the deleted ID absent |
-| Database unavailable in the application process | `500` with the documented error message |
+| Empty repository fixture | `200` with `[]` |
+| List after uploading a test file | `200` with its metadata record |
+| Database access failure | `500` with the documented error message |
 | Request to `/api/v1/files` without the trailing slash | `308` redirect to `/api/v1/files/` |
-| Automatic `HEAD` and `OPTIONS` | Both returned `200`. `OPTIONS` listed `GET`, `HEAD`, `POST` and `OPTIONS`. |
+| Automatic `HEAD` and `OPTIONS` | Both returned `200`. `HEAD` had an empty body; `OPTIONS` listed `GET`, `HEAD`, `POST` and `OPTIONS`. |
 
 [Route](../App/backend/src/routes/file_routes.py#L44) · [Metadata repository](../App/backend/src/repositories/FileRepo.py#L31) · [Audit report](README.md)

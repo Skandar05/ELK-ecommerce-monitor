@@ -23,12 +23,9 @@ curl.exe -i -X DELETE "http://127.0.0.1:5000/api/v1/files/$fileId"
 
 | Scenario | Observed |
 | --- | --- |
-| Delete an uploaded test file | `200`. The MongoDB record and matching file on disk were both removed. |
+| Delete an uploaded test file | `200`. The repository record and matching file on disk were both removed. |
 | Fetch or delete the same ID again | `404` |
-| List after deletion | `200` with the deleted ID absent |
-| Delete metadata whose file is already missing | `200` and metadata removed |
 | Malformed or nonexistent ID | `404` |
-| Database unavailable in the application process | `500` with the documented error message |
-| Elasticsearch document with the same `source_file` | The independently seeded document remained retrievable after deletion. |
+| Database access failure | `500` with the documented error message |
 
 [Route](../App/backend/src/routes/file_routes.py#L59) · [Delete service](../App/backend/src/services/FileService.py#L132) · [Audit report](README.md)

@@ -1,11 +1,11 @@
 import csv
-import json
 import os
 from pathlib import Path
 import uuid
 
 from src.models.Files import File
 from src.repositories.FileRepo import FileRepository
+from src.services.log_file_parser import iter_log_records
 
 
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
@@ -68,46 +68,15 @@ class FileService:
     @staticmethod
     def _count_logs(path, extension):
         try:
-            if extension == ".json":
-                return FileService._count_json_logs(path)
-            if extension == ".csv":
-                with path.open("r", encoding="utf-8-sig", newline="") as source:
-                    rows = csv.DictReader(source)
-                    return sum(
-                        1
-                        for row in rows
-                        if any(value is not None and value.strip() for value in row.values())
-                    )
-            with path.open("r", encoding="utf-8-sig") as source:
-                return sum(1 for line in source if line.strip())
+            record_count = sum(
+                1
+                for _ in iter_log_records(path, extension.lstrip(".").lower())
+            )
         except (csv.Error, UnicodeDecodeError) as error:
             raise ValueError(f"Unable to parse uploaded {extension[1:].upper()} file") from error
-
-    @staticmethod
-    def _count_json_logs(path):
-        try:
-            with path.open("r", encoding="utf-8-sig") as source:
-                data = json.load(source)
-            if isinstance(data, list):
-                return len(data)
-            if isinstance(data, dict):
-                return 1
-            raise ValueError("JSON log data must be an object or an array of objects")
-        except json.JSONDecodeError as document_error:
-            count = 0
-            try:
-                with path.open("r", encoding="utf-8-sig") as source:
-                    for line_number, line in enumerate(source, start=1):
-                        if line.strip():
-                            json.loads(line)
-                            count += 1
-            except (json.JSONDecodeError, UnicodeDecodeError) as line_error:
-                raise ValueError(
-                    f"Invalid JSON or JSON Lines content at line {line_number}"
-                ) from line_error
-            if count:
-                return count
-            raise ValueError("JSON file contains no log records") from document_error
+        if record_count == 0:
+            raise ValueError("File contains no log records")
+        return record_count
 
     @staticmethod
     def get_files():

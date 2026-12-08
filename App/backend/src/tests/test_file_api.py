@@ -201,6 +201,7 @@ class FileApiTests(unittest.TestCase):
             (
                 "orders.csv",
                 b"event_id,amount,is_bot,tags,extra_data\n"
+                b",,,,\n"
                 b'event-1,12.5,False,one,"{""page"":""home""}"\n',
                 "csv",
             ),
@@ -279,6 +280,15 @@ class FileApiTests(unittest.TestCase):
         invalid_uploads = [
             ("unsupported.pdf", b"not supported"),
             ("invalid.json", b"{bad json"),
+            ("scalar-records.json", b'[{"id": 1}, "not a record"]'),
+            ("invalid-type.json", b'{"http_status":"not-an-integer"}'),
+            ("invalid-number.json", b'{"amount":1e10000}'),
+            ("invalid-time.json", b'{"@timestamp":"not-a-time"}'),
+            ("empty-array.json", b"[]"),
+            ("malformed.csv", b"a,b\n,,extra\n"),
+            ("invalid-type.csv", b"http_status\nnot-an-integer\n"),
+            ("empty.csv", b"event_id,message\n"),
+            ("empty.txt", b" \n\t\n"),
             ("invalid.txt", b"\xff"),
         ]
         for filename, content in invalid_uploads:

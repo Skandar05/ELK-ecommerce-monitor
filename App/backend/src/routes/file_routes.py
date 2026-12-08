@@ -4,6 +4,7 @@ from src.controllers.file_controller import (
     delete_file as delete_file_controller,
     get_file as get_file_controller,
     get_files as get_files_controller,
+    update_file as update_file_controller,
     upload_file as upload_file_controller,
 )
 from src.controllers.log_stream_controller import (
@@ -53,6 +54,30 @@ def get_files():
 @file_bp.doc(responses={404: "File not found", 500: "File could not be retrieved"})
 def get_file(file_id):
     return get_file_controller(file_id)
+
+
+@file_bp.patch("/<file_id>")
+@file_bp.input(FileStatusUpdateSchema)
+@file_bp.output(UpdateFileResponseSchema)
+@file_bp.doc(responses={
+    400: "Invalid status update",
+    404: "File not found",
+    500: "File could not be updated",
+})
+def patch_file(file_id, json_data):
+    return update_file_controller(file_id, json_data)
+
+
+@file_bp.put("/<file_id>")
+@file_bp.input(FileStatusUpdateSchema)
+@file_bp.output(UpdateFileResponseSchema)
+@file_bp.doc(responses={
+    400: "Invalid status update",
+    404: "File not found",
+    500: "File could not be updated",
+})
+def put_file(file_id, json_data):
+    return update_file_controller(file_id, json_data)
 
 
 

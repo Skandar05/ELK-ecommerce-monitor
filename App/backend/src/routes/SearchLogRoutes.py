@@ -82,6 +82,7 @@ search_log_bp = APIBlueprint(
     422: "Invalid search parameters",
     502: "Elasticsearch search failed",
     503: "Elasticsearch is not available",
+    500: "Unexpected search failure",
 })
 def search_logs(query_data):
     return search_logs_controller(query_data)
