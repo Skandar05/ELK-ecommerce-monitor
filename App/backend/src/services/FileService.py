@@ -1,7 +1,10 @@
 import csv
+from datetime import datetime, timezone
 from itertools import islice
+import math
 import os
 from pathlib import Path
+import re
 import uuid
 
 from src.models.Files import File
@@ -13,6 +16,7 @@ MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".json", ".csv", ".txt"}
 CHUNK_SIZE = 1024 * 1024
 PREVIEW_LIMIT = 10
+MAX_HISTORY_RESULT_WINDOW = 10_000
 
 
 class FileTooLargeError(ValueError):
@@ -87,6 +91,58 @@ class FileService:
     @staticmethod
     def get_files():
         return FileRepository.find_all()
+
+    @staticmethod
+    def search_history(parameters):
+        page = parameters["page"]
+        size = parameters["size"]
+        offset = (page - 1) * size
+        if offset + size > MAX_HISTORY_RESULT_WINDOW:
+            raise ValueError(
+                f"Pagination cannot exceed the {MAX_HISTORY_RESULT_WINDOW}-result window"
+            )
+
+        query = {}
+        filename = parameters.get("q", "").strip()
+        if filename:
+            query["filename"] = {
+                "$regex": re.escape(filename),
+                "$options": "i",
+            }
+
+        for field in ("format", "status"):
+            value = parameters.get(field)
+            if value:
+                query[field] = value
+
+        import_date = {}
+        for parameter, operator in (("start", "$gte"), ("end", "$lte")):
+            value = parameters.get(parameter)
+            if value:
+                try:
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                except ValueError as error:
+                    raise ValueError(
+                        f"{parameter} must be an ISO-8601 date-time"
+                    ) from error
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                import_date[operator] = parsed.astimezone(timezone.utc)
+
+        if "$gte" in import_date and "$lte" in import_date:
+            if import_date["$gte"] > import_date["$lte"]:
+                raise ValueError("'from' must be earlier than or equal to 'to'")
+        if import_date:
+            query["importDate"] = import_date
+
+        files, total = FileRepository.search_history(query, offset, size)
+        return {
+            "total": total,
+            "page": page,
+            "size": size,
+            "pages": math.ceil(total / size) if total else 0,
+            "results": [file.to_dict() for file in files],
+        }
 
     @staticmethod
     def get_file(file_id):

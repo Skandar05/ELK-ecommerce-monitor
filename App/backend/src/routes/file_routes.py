@@ -5,6 +5,7 @@ from src.controllers.file_controller import (
     get_file as get_file_controller,
     get_files as get_files_controller,
     preview_file as preview_file_controller,
+    search_file_history as search_file_history_controller,
     update_file as update_file_controller,
     upload_file as upload_file_controller,
 )
@@ -13,6 +14,8 @@ from src.controllers.log_stream_controller import (
 )
 from src.schemas.file_schema import (
     CreateFileResponseSchema,
+    FileHistoryQuerySchema,
+    FileHistoryResponseSchema,
     FileMetadataSchema,
     FilePreviewResponseSchema,
     FileStatusUpdateSchema,
@@ -49,6 +52,18 @@ def create_file(files_data):
 @file_bp.doc(responses={500: "Files could not be listed"})
 def get_files():
     return get_files_controller()
+
+
+@file_bp.get("/history")
+@file_bp.input(FileHistoryQuerySchema, location="query")
+@file_bp.output(FileHistoryResponseSchema)
+@file_bp.doc(responses={
+    400: "Invalid date range or pagination window",
+    422: "Invalid file history search parameters",
+    500: "File import history could not be searched",
+})
+def search_file_history(query_data):
+    return search_file_history_controller(query_data)
 
 
 @file_bp.get("/<file_id>")

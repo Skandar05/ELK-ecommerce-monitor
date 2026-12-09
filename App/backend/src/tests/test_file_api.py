@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 from copy import deepcopy
@@ -22,6 +23,12 @@ class MemoryCursor(list):
             reverse=direction < 0,
         ))
 
+    def skip(self, count):
+        return MemoryCursor(self[count:])
+
+    def limit(self, count):
+        return MemoryCursor(self[:count])
+
 
 class MemoryCollection:
     def __init__(self):
@@ -34,8 +41,37 @@ class MemoryCollection:
         self.documents[object_id] = stored
         return SimpleNamespace(inserted_id=object_id)
 
-    def find(self):
-        return MemoryCursor(deepcopy(list(self.documents.values())))
+    @staticmethod
+    def _matches(document, query):
+        for key, expected in query.items():
+            actual = document.get(key)
+            if isinstance(expected, dict) and "$regex" in expected:
+                flags = re.IGNORECASE if expected.get("$options") == "i" else 0
+                if re.search(expected["$regex"], actual or "", flags) is None:
+                    return False
+            elif isinstance(expected, dict):
+                if "$gte" in expected and actual < expected["$gte"]:
+                    return False
+                if "$lte" in expected and actual > expected["$lte"]:
+                    return False
+            elif actual != expected:
+                return False
+        return True
+
+    def find(self, query=None):
+        query = query or {}
+        documents = [
+            document
+            for document in deepcopy(list(self.documents.values()))
+            if self._matches(document, query)
+        ]
+        return MemoryCursor(documents)
+
+    def count_documents(self, query):
+        return sum(
+            self._matches(document, query)
+            for document in self.documents.values()
+        )
 
     def find_one(self, query):
         document = self.documents.get(query["_id"])
@@ -136,6 +172,66 @@ class FileApiTests(unittest.TestCase):
         self.assertEqual(deleted.status_code, 200)
         self.assertFalse(os.path.exists(stored_path))
         self.assertEqual(self.client.get(f"/api/v1/files/{file_id}").status_code, 404)
+
+    def test_file_history_search_filters_and_paginates(self):
+        first_id = self.create_file(filename="orders-a.json")
+        second_id = self.create_file(filename="orders-b.json")
+        self.create_file(filename="payments.csv", content=b"id\n1\n")
+        self.database.collection.documents[ObjectId(first_id)]["importDate"] = (
+            datetime(2026, 12, 1, tzinfo=timezone.utc)
+        )
+        self.database.collection.documents[ObjectId(second_id)]["importDate"] = (
+            datetime(2026, 12, 2, tzinfo=timezone.utc)
+        )
+
+        response = self.client.get(
+            "/api/v1/files/history",
+            query_string={
+                "q": "ORDERS",
+                "format": "json",
+                "status": "waiting",
+                "from": "2026-12-01T00:00:00Z",
+                "to": "2026-12-02T00:00:00Z",
+                "page": "1",
+                "size": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        payload = response.get_json()
+        self.assertEqual(payload["total"], 2)
+        self.assertEqual(payload["page"], 1)
+        self.assertEqual(payload["size"], 1)
+        self.assertEqual(payload["pages"], 2)
+        self.assertEqual(payload["results"][0]["id"], second_id)
+
+    def test_file_history_search_validates_date_range_and_pagination(self):
+        invalid_date = self.client.get(
+            "/api/v1/files/history",
+            query_string={"from": "not-a-date"},
+        )
+        self.assertEqual(invalid_date.status_code, 400)
+
+        reversed_range = self.client.get(
+            "/api/v1/files/history",
+            query_string={
+                "from": "2026-12-02T00:00:00Z",
+                "to": "2026-12-01T00:00:00Z",
+            },
+        )
+        self.assertEqual(reversed_range.status_code, 400)
+
+        invalid_size = self.client.get(
+            "/api/v1/files/history",
+            query_string={"size": "101"},
+        )
+        self.assertEqual(invalid_size.status_code, 422)
+
+        out_of_window = self.client.get(
+            "/api/v1/files/history",
+            query_string={"page": "101", "size": "100"},
+        )
+        self.assertEqual(out_of_window.status_code, 400)
 
     def test_preview_returns_first_ten_records_for_supported_formats(self):
         cases = [
@@ -403,6 +499,7 @@ class FileApiTests(unittest.TestCase):
             upload_schema = spec["components"]["schemas"][schema_name]
         self.assertEqual(upload_schema["properties"]["file"]["format"], "binary")
         self.assertIn("/api/v1/files/{file_id}", spec["paths"])
+        self.assertIn("/api/v1/files/history", spec["paths"])
         self.assertIn("/api/v1/files/{file_id}/preview", spec["paths"])
         self.assertIn(
             "get",

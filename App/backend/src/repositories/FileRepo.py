@@ -35,6 +35,18 @@ class FileRepository:
         ]
 
     @staticmethod
+    def search_history(query, offset, size):
+        collection = FileRepository._collection()
+        total = collection.count_documents(query)
+        documents = (
+            collection.find(query)
+            .sort("importDate", -1)
+            .skip(offset)
+            .limit(size)
+        )
+        return [File.from_document(document) for document in documents], total
+
+    @staticmethod
     def find_by_id(file_id):
         object_id = FileRepository._object_id(file_id)
         if object_id is None:

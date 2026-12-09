@@ -50,6 +50,16 @@ def get_files():
         return _error_response("Failed to list files", 500)
 
 
+def search_file_history(parameters):
+    try:
+        return FileService.search_history(parameters), 200
+    except ValueError as error:
+        return _error_response(str(error), 400)
+    except Exception:
+        logger.exception("Failed to search file import history")
+        return _error_response("Failed to search file import history", 500)
+
+
 def get_file(file_id):
     try:
         file = FileService.get_file(file_id)
