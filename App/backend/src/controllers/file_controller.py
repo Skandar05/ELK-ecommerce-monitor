@@ -2,7 +2,11 @@ import logging
 
 from flask import current_app, jsonify
 
-from src.services.FileService import FileService, FileTooLargeError
+from src.services.FileService import (
+    FileService,
+    FileTooLargeError,
+    StoredFileContentError,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -55,6 +59,24 @@ def get_file(file_id):
     except Exception:
         logger.exception("Failed to retrieve file")
         return _error_response("Failed to retrieve file", 500)
+
+
+def preview_file(file_id):
+    try:
+        return FileService.preview_file(
+            file_id,
+            current_app.config["UPLOAD_FOLDER"],
+        ), 200
+    except ValueError as error:
+        return _error_response(str(error), 404)
+    except FileNotFoundError as error:
+        return _error_response(str(error), 404)
+    except StoredFileContentError as error:
+        logger.exception("Failed to parse stored file %s for preview", file_id)
+        return _error_response(str(error), 500)
+    except Exception:
+        logger.exception("Failed to preview file %s", file_id)
+        return _error_response("Failed to preview file", 500)
 
 
 def update_file(file_id, data):

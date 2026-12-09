@@ -4,6 +4,7 @@ from src.controllers.file_controller import (
     delete_file as delete_file_controller,
     get_file as get_file_controller,
     get_files as get_files_controller,
+    preview_file as preview_file_controller,
     update_file as update_file_controller,
     upload_file as upload_file_controller,
 )
@@ -13,6 +14,7 @@ from src.controllers.log_stream_controller import (
 from src.schemas.file_schema import (
     CreateFileResponseSchema,
     FileMetadataSchema,
+    FilePreviewResponseSchema,
     FileStatusUpdateSchema,
     FileUploadSchema,
     MessageSchema,
@@ -54,6 +56,16 @@ def get_files():
 @file_bp.doc(responses={404: "File not found", 500: "File could not be retrieved"})
 def get_file(file_id):
     return get_file_controller(file_id)
+
+
+@file_bp.get("/<file_id>/preview")
+@file_bp.output(FilePreviewResponseSchema)
+@file_bp.doc(responses={
+    404: "File or stored upload content not found",
+    500: "File preview could not be generated",
+})
+def preview_file(file_id):
+    return preview_file_controller(file_id)
 
 
 @file_bp.patch("/<file_id>")

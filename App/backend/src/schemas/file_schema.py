@@ -1,5 +1,5 @@
 from apiflask import Schema
-from apiflask.fields import File, Float, Integer, Nested, String
+from apiflask.fields import Boolean, File, Float, Integer, List, Nested, Raw, String
 
 
 class FileUploadSchema(Schema):
@@ -25,6 +25,20 @@ class FileMetadataSchema(Schema):
         metadata={"description": "Number of JSON records, CSV data rows, or nonblank TXT lines."},
     )
     status = String(required=True)
+
+
+class FilePreviewResponseSchema(Schema):
+    id = String(required=True)
+    filename = String(required=True)
+    format = String(required=True)
+    total_logs = Integer(required=True)
+    preview_count = Integer(required=True)
+    has_more = Boolean(required=True)
+    lines = List(
+        Raw,
+        required=True,
+        metadata={"description": "First 10 parsed log records, or fewer if the file is shorter."},
+    )
 
 
 class CreateFileMetadataSchema(FileMetadataSchema):

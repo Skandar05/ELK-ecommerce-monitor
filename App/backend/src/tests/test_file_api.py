@@ -137,6 +137,71 @@ class FileApiTests(unittest.TestCase):
         self.assertFalse(os.path.exists(stored_path))
         self.assertEqual(self.client.get(f"/api/v1/files/{file_id}").status_code, 404)
 
+    def test_preview_returns_first_ten_records_for_supported_formats(self):
+        cases = [
+            (
+                "events.json",
+                json.dumps([{"event_id": f"event-{index}"} for index in range(12)]).encode(),
+                lambda line: line["event_id"],
+            ),
+            (
+                "events.csv",
+                (
+                    "event_id\n"
+                    + "".join(f"event-{index}\n" for index in range(12))
+                ).encode(),
+                lambda line: line["event_id"],
+            ),
+            (
+                "events.txt",
+                "".join(f"line-{index}\n" for index in range(12)).encode(),
+                lambda line: line["message"],
+            ),
+        ]
+
+        for filename, content, get_value in cases:
+            with self.subTest(filename=filename):
+                file_id = self.create_file(filename=filename, content=content)
+                response = self.client.get(
+                    f"/api/v1/files/{file_id}/preview",
+                )
+
+                self.assertEqual(response.status_code, 200, response.get_json())
+                payload = response.get_json()
+                self.assertEqual(payload["total_logs"], 12)
+                self.assertEqual(payload["preview_count"], 10)
+                self.assertTrue(payload["has_more"])
+                self.assertEqual(
+                    [get_value(line) for line in payload["lines"]],
+                    [f"line-{index}" if filename.endswith(".txt")
+                     else f"event-{index}" for index in range(10)],
+                )
+
+    def test_preview_handles_short_missing_and_deleted_files(self):
+        file_id = self.create_file()
+        response = self.client.get(f"/api/v1/files/{file_id}/preview")
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(response.get_json()["preview_count"], 1)
+        self.assertFalse(response.get_json()["has_more"])
+
+        missing = self.client.get(
+            f"/api/v1/files/{ObjectId()}/preview",
+        )
+        self.assertEqual(missing.status_code, 404)
+
+        stored_document = self.database.collection.find_one(
+            {"_id": ObjectId(file_id)},
+        )
+        os.unlink(os.path.join(self.upload_directory, stored_document["storageName"]))
+        deleted_content = self.client.get(
+            f"/api/v1/files/{file_id}/preview",
+        )
+        self.assertEqual(deleted_content.status_code, 404)
+        self.assertEqual(
+            deleted_content.get_json()["error"],
+            "Stored upload file not found",
+        )
+
     def test_legacy_routes_are_not_exposed(self):
         file_id = self.create_file()
         self.assertEqual(self.client.post("/api/v1/files/Add", data={}).status_code, 405)
@@ -338,6 +403,11 @@ class FileApiTests(unittest.TestCase):
             upload_schema = spec["components"]["schemas"][schema_name]
         self.assertEqual(upload_schema["properties"]["file"]["format"], "binary")
         self.assertIn("/api/v1/files/{file_id}", spec["paths"])
+        self.assertIn("/api/v1/files/{file_id}/preview", spec["paths"])
+        self.assertIn(
+            "get",
+            spec["paths"]["/api/v1/files/{file_id}/preview"],
+        )
         self.assertIn("/api/health", spec["paths"])
         self.assertTrue({"get", "put", "patch", "delete"}.issubset(
             spec["paths"]["/api/v1/files/{file_id}"]
@@ -384,13 +454,14 @@ class FileApiTests(unittest.TestCase):
                     self.upload(filename="another.txt", content=b"log"),
                     self.client.get("/api/v1/files/"),
                     self.client.get(f"/api/v1/files/{file_id}"),
+                    self.client.get(f"/api/v1/files/{file_id}/preview"),
                     self.client.patch(
                         f"/api/v1/files/{file_id}",
                         json={"status": "failed"},
                     ),
                     self.client.delete(f"/api/v1/files/{file_id}"),
                 ]
-        self.assertEqual(len(logs.records), 5)
+        self.assertEqual(len(logs.records), 6)
         self.assertEqual(len(os.listdir(self.upload_directory)), 1)
         for response in responses:
             with self.subTest(response=response.get_json()):

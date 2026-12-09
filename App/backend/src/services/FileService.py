@@ -1,4 +1,5 @@
 import csv
+from itertools import islice
 import os
 from pathlib import Path
 import uuid
@@ -11,9 +12,14 @@ from src.services.log_file_parser import iter_log_records
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".json", ".csv", ".txt"}
 CHUNK_SIZE = 1024 * 1024
+PREVIEW_LIMIT = 10
 
 
 class FileTooLargeError(ValueError):
+    pass
+
+
+class StoredFileContentError(RuntimeError):
     pass
 
 
@@ -88,6 +94,37 @@ class FileService:
         if file is None:
             raise ValueError("File not found")
         return file
+
+    @staticmethod
+    def preview_file(file_id, upload_directory):
+        file = FileService.get_file(file_id)
+        root = Path(upload_directory).resolve()
+        stored_path = (root / file.storageName).resolve()
+        if stored_path.parent != root:
+            raise RuntimeError("Stored file path is outside the upload directory")
+        if not stored_path.is_file():
+            raise FileNotFoundError("Stored upload file not found")
+
+        records = iter_log_records(stored_path, file.format)
+        try:
+            sample = list(islice(records, PREVIEW_LIMIT + 1))
+        except (csv.Error, UnicodeDecodeError, ValueError) as error:
+            raise StoredFileContentError(
+                f"Stored {file.format.upper()} file could not be parsed"
+            ) from error
+        finally:
+            records.close()
+
+        lines = sample[:PREVIEW_LIMIT]
+        return {
+            "id": str(file.id),
+            "filename": file.filename,
+            "format": file.format,
+            "total_logs": file.NbLog,
+            "preview_count": len(lines),
+            "has_more": len(sample) > PREVIEW_LIMIT,
+            "lines": lines,
+        }
 
     @staticmethod
     def update_file(file_id, data):
