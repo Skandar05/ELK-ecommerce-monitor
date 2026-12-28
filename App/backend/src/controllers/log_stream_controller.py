@@ -62,7 +62,13 @@ def stream_file_to_logstash(file_id):
     record_count = 0
     try:
         host = os.getenv("LOGSTASH_HOST", "logstash")
-        with socket.create_connection((host, port), timeout=10) as connection:
+        try:
+            timeout = float(os.getenv("LOGSTASH_TIMEOUT", "30"))
+            if timeout <= 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return _error_response("Logstash timeout is not configured correctly", 500)
+        with socket.create_connection((host, port), timeout=timeout) as connection:
             for event in iter_log_records(stored_path, file_record.format):
                 event["source_format"] = file_record.format
                 event["source_file"] = file_record.filename
