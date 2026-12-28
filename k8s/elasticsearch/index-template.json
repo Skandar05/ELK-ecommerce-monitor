@@ -1,6 +1,6 @@
 {
   "index_patterns": [
-    "logs-ecom-*"
+    "logs-ecom-20*"
   ],
   "priority": 200,
   "template": {

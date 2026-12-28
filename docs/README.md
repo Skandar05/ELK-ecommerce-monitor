@@ -49,10 +49,16 @@ Coverage includes health, upload, list/detail, PATCH/PUT, delete, stream behavio
 
 The search API was also called against live Elasticsearch with a temporary matching data stream, returned the expected single filtered result, and the temporary data stream was deleted. `GET /openapi.json`, `/docs` and `/docs/oauth2-redirect` each returned `200`.
 
-### Deployment caveat
+### Dashboard data repair (9 December 2026)
 
-The running Kubernetes Logstash deployment is **not using the checked-in pipeline configuration**: its ConfigMap contains only `logstash.conf`, and its pod logs show that file as the sole `main` pipeline. The live Elasticsearch cluster also does not contain `logs-ecom-template` (lookup returned `404`); a normal `index` write to a fresh `logs-ecom-*` name is therefore captured by Elasticsearch's built-in data-stream template and rejected. The checked-in deployment includes an init container to install the intended template, but no Kubernetes resources were applied during this audit. The successful ingestion integration used an isolated Logstash instance and temporary index names to avoid changing the live deployment or existing data.
+The live cluster's Logstash deployment had drifted from the checked-in manifests, so it was updated with `kubectl apply -k k8s\logstash`. The index template pattern is now `logs-ecom-20*`: the broader `logs-ecom-*` also matched Elasticsearch's built-in audit data stream and Elasticsearch rejected the template. The single-replica deployment uses the `Recreate` strategy because both pods share the persistent Logstash data directory; JVM heap is capped at 512 MB and pipeline workers at 2 to fit the 1 GiB container limit.
 
-The standard API tests use an in-memory MongoDB repository fixture and mocked Logstash socket; they do not prove live MongoDB/Redis health. Health route behavior was tested with healthy and unavailable dependency clients. The live cluster was left unchanged.
+The Logstash pod is ready with the `csv`, `json`, `tcp` and `txt` pipelines running. The backend stream route successfully sent the current-day generated file (2,161 records) and the two previously waiting uploads (5,400 records each). Elasticsearch now has structured documents and, at the time of this check, the live stats API returned nonzero totals: `today` 1,060, `7d` 1,060 and `30d` 6,460. Existing Elasticsearch data was not deleted.
+
+### Deployment caveat at audit time
+
+The following caveat records the cluster state during the 8 December audit, before the repair above. At that time, the running Kubernetes Logstash deployment was **not using the checked-in pipeline configuration**: its ConfigMap contained only `logstash.conf`, and its pod logs showed that file as the sole `main` pipeline. The live Elasticsearch cluster also did not contain `logs-ecom-template`; a normal `index` write to a fresh `logs-ecom-*` name was therefore captured by Elasticsearch's built-in data-stream template and rejected. No Kubernetes resources were applied during that audit. The successful ingestion integration used an isolated Logstash instance and temporary index names to avoid changing the live deployment or existing data.
+
+The standard API tests use an in-memory MongoDB repository fixture and mocked Logstash socket; they do not prove live MongoDB/Redis health. Health route behavior was tested with healthy and unavailable dependency clients. The live cluster was left unchanged during the 8 December audit.
 
 [File/health tests](../App/backend/src/tests/test_file_api.py) · [Search tests](../App/backend/src/tests/test_search_log_api.py) · [Logstash TCP pipeline](../k8s/logstash/pipeline/tcp.conf) · [Index template](../k8s/elasticsearch/index-template.json)
