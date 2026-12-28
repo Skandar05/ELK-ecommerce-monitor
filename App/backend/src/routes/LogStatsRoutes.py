@@ -7,12 +7,11 @@ from src.controllers.LogStatsController import get_log_stats
 
 class LogStatsQuerySchema(Schema):
     period = String(
-        load_default="today",
-        validate=validate.OneOf(["today", "7d", "30d", "custom"]),
+        validate=validate.OneOf(["all", "today", "7d", "30d", "custom"]),
         metadata={
             "description": (
-                "Time window in UTC: today, 7d, 30d, or custom. "
-                "Defaults to today."
+                "Optional time window in UTC: all, today, 7d, 30d, or custom. "
+                "Defaults to all."
             ),
         },
     )

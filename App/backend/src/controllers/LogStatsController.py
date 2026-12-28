@@ -35,18 +35,26 @@ def _isoformat(timestamp):
 
 def _resolve_period(parameters, now=None):
     now = now or datetime.now(timezone.utc)
-    period = parameters.get("period", "today")
+    period = parameters.get("period")
     start_value = parameters.get("start")
     end_value = parameters.get("end")
 
     if bool(start_value) != bool(end_value):
         raise ValueError("Both 'from' and 'to' date bounds are required")
-    if start_value and period not in ("today", "custom"):
+    if start_value and period not in (None, "custom"):
         raise ValueError("Use period=custom when providing date bounds")
     if start_value:
         period = "custom"
 
-    if period == "today":
+    if period is None:
+        period = "all"
+
+    if period == "all":
+        start = datetime(1970, 1, 1, tzinfo=timezone.utc)
+        end = now
+        previous_start = end
+        previous_end = end
+    elif period == "today":
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         end = now
         previous_start = start - timedelta(days=1)
@@ -74,7 +82,9 @@ def _resolve_period(parameters, now=None):
     if start is not None and end is not None and period != "custom":
         duration = end - start
     seconds = duration.total_seconds()
-    if seconds <= 24 * 60 * 60:
+    if period == "all":
+        interval = "year"
+    elif seconds <= 24 * 60 * 60:
         interval = "hour"
     elif seconds <= 90 * 24 * 60 * 60:
         interval = "day"
@@ -301,14 +311,23 @@ def get_log_stats(parameters):
         return _error_response("Elasticsearch is not available", 503)
 
     try:
+        get_all = period["period"] == "all"
         response = client.search(
             index=INDEX_PATTERN,
-            query=_range_filter(period["previous_start"], period["end"]),
+            query=(
+                {"match_all": {}}
+                if get_all
+                else _range_filter(period["previous_start"], period["end"])
+            ),
             size=0,
             track_total_hits=False,
             aggs={
                 "current": {
-                    "filter": _range_filter(period["start"], period["end"]),
+                    "filter": (
+                        {"match_all": {}}
+                        if get_all
+                        else _range_filter(period["start"], period["end"])
+                    ),
                     "aggs": _window_aggregations(
                         period["start"],
                         period["end"],
@@ -317,9 +336,13 @@ def get_log_stats(parameters):
                     ),
                 },
                 "previous": {
-                    "filter": _range_filter(
-                        period["previous_start"],
-                        period["previous_end"],
+                    "filter": (
+                        {"match_none": {}}
+                        if get_all
+                        else _range_filter(
+                            period["previous_start"],
+                            period["previous_end"],
+                        )
                     ),
                     "aggs": _window_aggregations(
                         period["previous_start"],

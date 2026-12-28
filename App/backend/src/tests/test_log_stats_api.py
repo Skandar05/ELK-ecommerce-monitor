@@ -268,6 +268,7 @@ class LogStatsApiTests(unittest.TestCase):
         elasticsearch_client = MagicMock()
         elasticsearch_client.search.return_value = empty_aggregation_response()
         expected_intervals = {
+            "all": "year",
             "today": "hour",
             "7d": "day",
             "30d": "day",
@@ -287,6 +288,20 @@ class LogStatsApiTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200, response.get_json())
                     self.assertEqual(response.get_json()["period"], period)
                     self.assertEqual(response.get_json()["interval"], interval)
+
+    def test_stats_defaults_to_all_periods(self):
+        elasticsearch_client = MagicMock()
+        elasticsearch_client.search.return_value = empty_aggregation_response()
+
+        with patch(
+            "src.config.elasticsearch.elasticsearch_client",
+            elasticsearch_client,
+        ):
+            response = self.client.get("/api/v1/logs/stats")
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(response.get_json()["period"], "all")
+        self.assertEqual(response.get_json()["interval"], "year")
 
     def test_stats_validates_periods_and_custom_dates(self):
         invalid_period = self.client.get(

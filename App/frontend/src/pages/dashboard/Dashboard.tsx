@@ -10,6 +10,7 @@ import type {
 } from './dashboardTypes'
 
 const periods: { value: DashboardPeriod; label: string }[] = [
+  { value: 'all', label: 'Toutes les périodes' },
   { value: 'today', label: "Aujourd'hui" },
   { value: '7d', label: '7 jours' },
   { value: '30d', label: '30 jours' },
@@ -130,7 +131,10 @@ function useDashboardStats(
     }
 
     const controller = new AbortController()
-    const query = new URLSearchParams({ period })
+    const query = new URLSearchParams()
+    if (period !== 'all') {
+      query.set('period', period)
+    }
     if (period === 'custom') {
       query.set('from', new Date(customStart).toISOString())
       query.set('to', new Date(customEnd).toISOString())
@@ -436,7 +440,7 @@ function SummaryMetric({
 }
 
 function Dashboard({ onNavigate }: { onNavigate: () => void }) {
-  const [period, setPeriod] = useState<DashboardPeriod>('today')
+  const [period, setPeriod] = useState<DashboardPeriod>('all')
   const [customStart, setCustomStart] = useState(() => localDateTimeValue(
     new Date(Date.now() - 24 * 60 * 60 * 1000),
   ))
@@ -579,9 +583,11 @@ function Dashboard({ onNavigate }: { onNavigate: () => void }) {
             <div>
               <h2>Transactions au fil du temps</h2>
               <p>
-                {period === 'today'
-                  ? 'Évolution sur les dernières 24 heures'
-                  : `Évolution sur ${period === '7d' ? '7 jours' : period === '30d' ? '30 jours' : 'la période sélectionnée'}`}
+                {period === 'all'
+                  ? 'Évolution sur toutes les périodes'
+                  : period === 'today'
+                    ? 'Évolution sur les dernières 24 heures'
+                    : `Évolution sur ${period === '7d' ? '7 jours' : period === '30d' ? '30 jours' : 'la période sélectionnée'}`}
               </p>
             </div>
             <button

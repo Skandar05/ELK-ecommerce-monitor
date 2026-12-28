@@ -1,4 +1,4 @@
-export type DashboardPeriod = 'today' | '7d' | '30d' | 'custom'
+export type DashboardPeriod = 'all' | 'today' | '7d' | '30d' | 'custom'
 
 export interface DashboardSummary {
   total_logs: number
