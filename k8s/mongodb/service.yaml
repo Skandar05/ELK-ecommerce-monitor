@@ -18,10 +18,13 @@ metadata:
   name: mongodb
   namespace: logcommerce
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: mongodb
   ports:
     - name: mongo
       port: 27017
+      targetPort: mongo
+    - name: mongo-windows
+      port: 27018
       targetPort: mongo

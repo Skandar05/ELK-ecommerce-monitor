@@ -81,8 +81,39 @@ MongoDB, Redis et la clé Flask. Installez également un contrôleur
 `ingress-nginx` dans le cluster ; l'Ingress publie l'application sur
 `http://logcommerce.local/` et Kibana sous `/kibana`.
 
-Logstash reçoit des événements JSON Lines par TCP sur le port `5000` et les
-indexe dans Elasticsearch sous `ecommerce-logs-*`. Vérifiez le déploiement avec
-`kubectl get pods,svc,pvc -n logcommerce`.
+Logstash lit les fichiers CSV, JSON/JSONL et TXT déposés dans `/logs` (PVC
+`logstash-data`). Après avoir généré les fichiers, copiez-en un dans le pod
+Logstash, par exemple :
 
+```powershell
+$pod = kubectl get pods -n logcommerce -l app=logstash -o jsonpath='{.items[0].metadata.name}'
+kubectl cp .\script\generated_logs\logs_ecommerce.csv "$($pod):/logs/"
+```
+
+Les événements sont indexés sous `logs-ecom-*`. Le template Elasticsearch est
+installé par le conteneur d'initialisation de Logstash. Vérifiez le déploiement
+avec `kubectl get pods,svc,pvc -n logcommerce`.
+
+## API d'upload des fichiers
+
+La documentation interactive Swagger est disponible sur `http://localhost:5000/docs`
+et le document OpenAPI sur `http://localhost:5000/openapi.json`.
+L'endpoint `POST /api/v1/files/` accepte un formulaire `multipart/form-data`
+avec un champ `file`. Les formats JSON, CSV et TXT sont acceptés jusqu'à 100 Mo.
+Les métadonnées (nom, format, taille en octets et nombre de logs) sont extraites
+du fichier ; le statut initial est `waiting`, en attente de Logstash et
+d'Elasticsearch. Les fichiers sont stockés dans `App/backend/uploads` par défaut.
+Après l'upload, `POST /api/v1/files/{file_id}/stream` envoie les événements JSON,
+CSV ou TXT à Logstash via TCP ; Elasticsearch les indexe de manière asynchrone.
+Le statut du fichier passe à `processing`, puis à `completed` ou `failed`.
+
+La recherche plein texte est disponible via `GET /api/v1/logs/search`. Le
+paramètre `q` recherche dans le message, le nom du produit et l'agent utilisateur ;
+les paramètres `service`, `message`, `level`, `event_type`, `country`, `status`,
+`from` et `to` ajoutent des filtres. `page` et `size` contrôlent la pagination
+(taille maximale : 100 résultats).
+
+Les logs JSON peuvent être un objet, un tableau d'objets ou du JSON Lines. Le
+nombre de logs CSV exclut la ligne d'en-tête ; pour TXT, seules les lignes non
+vides sont comptées.
 

@@ -21,10 +21,13 @@ metadata:
   name: elasticsearch
   namespace: logcommerce
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: elasticsearch
   ports:
     - name: http
       port: 9200
+      targetPort: http
+    - name: http-windows
+      port: 9201
       targetPort: http

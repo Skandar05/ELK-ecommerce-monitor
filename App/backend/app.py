@@ -1,30 +1,61 @@
-from flask import Flask, jsonify
+from contextlib import ExitStack
+import os
+from pathlib import Path
 
-app = Flask(__name__)
+from apiflask import APIFlask
+from flask import jsonify
+from dotenv import load_dotenv
+from werkzeug.exceptions import RequestEntityTooLarge
 
-# Home route
-@app.route("/")
-def home():
-    return "Welcome to my Flask application!"
+from src.config.elasticsearch import close_elasticsearch, connect_elasticsearch
+from src.config.MongoDB import close_mongodb, connect_mongodb
+from src.config.redis import close_redis, connect_redis
+from src.routes.healthRoute import health_check
+from src.routes.file_routes import file_bp
+from src.routes.SearchLogRoutes import search_log_bp
+from src.routes.LogStatsRoutes import log_stats_bp
+from src.schemas.file_schema import HealthSchema
+from src.services.FileService import MAX_UPLOAD_BYTES
 
-# Hello route
-@app.route("/api/hello")
-def hello():
-    return jsonify({
-        "message": "Hello from Flask!"
-    })
 
-# Users route
-@app.route("/api/users")
-def get_users():
-    users = [
-        {"id": 1, "name": "Ahmed"},
-        {"id": 2, "name": "Skandar"},
-        {"id": 3, "name": "Ali"}
-    ]
+load_dotenv()
 
-    return jsonify(users)
+app = APIFlask(__name__)
+app.config["UPLOAD_FOLDER"] = os.getenv(
+    "UPLOAD_FOLDER",
+    str(Path(__file__).resolve().parent / "uploads"),
+)
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 1024 * 1024
+app.register_blueprint(file_bp)
+app.register_blueprint(search_log_bp)
+app.register_blueprint(log_stats_bp)
+
+@app.get("/api/health")
+@app.output(HealthSchema)
+@app.doc(responses={500: "A dependency health check failed"})
+def health():
+    result, status = health_check()
+    if status != 200:
+        response = jsonify(result)
+        response.status_code = status
+        return response
+    return result, status
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def request_too_large(_error):
+    return {"error": "Request exceeds the 100 MB file upload limit"}, 413
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    with ExitStack() as connections:
+        app.extensions["mongodb"] = connect_mongodb()
+        connections.callback(close_mongodb)
+
+        app.extensions["elasticsearch"] = connect_elasticsearch()
+        connections.callback(close_elasticsearch)
+
+        app.extensions["redis"] = connect_redis()
+        connections.callback(close_redis)
+
+        app.run(host="0.0.0.0", port=5000, debug=True, use_reloader=False)
