@@ -1,15 +1,73 @@
 {
   "index_patterns": [
-    "logs-ecom-20*"
+    "logs-ecom-v2-20*"
   ],
   "priority": 200,
   "template": {
     "settings": {
       "number_of_shards": 1,
-      "number_of_replicas": 0
+      "number_of_replicas": 0,
+      "index": {
+        "max_ngram_diff": 18
+      },
+      "analysis": {
+        "filter": {
+          "logs_ngram": {
+            "type": "ngram",
+            "min_gram": 3,
+            "max_gram": 20
+          }
+        },
+        "analyzer": {
+          "logs_search": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["lowercase"]
+          },
+          "logs_partial_index": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["lowercase", "logs_ngram"]
+          },
+          "logs_partial_search": {
+            "type": "custom",
+            "tokenizer": "standard",
+            "filter": ["lowercase"]
+          }
+        }
+      }
     },
     "mappings": {
+      "dynamic_templates": [
+        {
+          "searchable_strings": {
+            "match_mapping_type": "string",
+            "mapping": {
+              "type": "text",
+              "analyzer": "logs_search",
+              "copy_to": "search_all",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 512
+                }
+              }
+            }
+          }
+        }
+      ],
       "properties": {
+        "search_all": {
+          "type": "text",
+          "analyzer": "logs_search",
+          "fields": {
+            "partial": {
+              "type": "text",
+              "analyzer": "logs_partial_index",
+              "search_analyzer": "logs_partial_search"
+            }
+          }
+        },
         "@timestamp": {
           "type": "date"
         },
@@ -18,35 +76,43 @@
           "scaling_factor": 100
         },
         "country": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "currency": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "db_latency_ms": {
           "type": "long"
         },
         "endpoint": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "environment": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "event_id": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "event_type": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "extra_data": {
           "type": "object",
           "dynamic": true
         },
         "host_name": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "http_method": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "http_status": {
           "type": "short"
@@ -61,10 +127,13 @@
           "type": "boolean"
         },
         "level": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "message": {
           "type": "text",
+          "analyzer": "logs_search",
+          "copy_to": "search_all",
           "fields": {
             "raw": {
               "type": "keyword",
@@ -73,22 +142,28 @@
           }
         },
         "order_id": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "payment_id": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "payment_method": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "processing_time_ms": {
           "type": "long"
         },
         "product_id": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "product_name": {
           "type": "text",
+          "analyzer": "logs_search",
+          "copy_to": "search_all",
           "fields": {
             "raw": {
               "type": "keyword",
@@ -100,28 +175,37 @@
           "type": "long"
         },
         "service": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "session_id": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "source_file": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "source_format": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "status": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "tags": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "upload_id": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         },
         "user_agent": {
           "type": "text",
+          "analyzer": "logs_search",
+          "copy_to": "search_all",
           "fields": {
             "raw": {
               "type": "keyword",
@@ -130,7 +214,8 @@
           }
         },
         "user_id": {
-          "type": "keyword"
+          "type": "keyword",
+          "copy_to": "search_all"
         }
       }
     }

@@ -90,7 +90,7 @@ $pod = kubectl get pods -n logcommerce -l app=logstash -o jsonpath='{.items[0].m
 kubectl cp .\script\generated_logs\logs_ecommerce.csv "$($pod):/logs/"
 ```
 
-Les événements sont indexés sous `logs-ecom-*`. Le template Elasticsearch est
+Les événements sont indexés sous `logs-ecom-v2-*`. Le template Elasticsearch est
 installé par le conteneur d'initialisation de Logstash. Vérifiez le déploiement
 avec `kubectl get pods,svc,pvc -n logcommerce`.
 

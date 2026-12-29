@@ -3,6 +3,9 @@ import './App.css'
 import { Sidebar, type PageId } from './pages/components/Sidebar'
 import { TopBar } from './pages/components/TopBar'
 import { Dashboard } from './pages/dashboard/Dashboard'
+import { LogImport } from './pages/imports/LogImport'
+import { ImportHistory } from './pages/importHistory/ImportHistory'
+import { LogSearch } from './pages/logSearch/LogSearch'
 
 const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
   overview: {
@@ -59,6 +62,12 @@ function App() {
         />
         {activePage === 'overview' ? (
           <Dashboard onNavigate={() => setActivePage('logSearch')} />
+        ) : activePage === 'imports' ? (
+          <LogImport />
+        ) : activePage === 'importHistory' ? (
+          <ImportHistory />
+        ) : activePage === 'logSearch' ? (
+          <LogSearch />
         ) : (
           <main className="placeholder-page">
             <section className="placeholder-card">

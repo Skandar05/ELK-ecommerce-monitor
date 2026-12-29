@@ -2,7 +2,7 @@
 
 **Audit result · Passed**
 
-Searches the Elasticsearch index pattern `logs-ecom-*`. Results are ordered by relevance, then by `@timestamp` descending. All query parameters are optional. An unfiltered request matches all records in the index pattern.
+Searches the Elasticsearch index pattern `logs-ecom-v2-*`. Results are ordered by relevance, then by `@timestamp` descending. All query parameters are optional. An unfiltered request matches all records in the index pattern.
 
 ## Request
 
@@ -19,7 +19,7 @@ curl.exe -i --get "http://127.0.0.1:5000/api/v1/logs/search" `
 
 | Parameters | Type | Behavior |
 | --- | --- | --- |
-| `q` | String | Full-text search across `message`, `product_name` and `user_agent`. Matches in `message` receive extra weight. |
+| `q` | String | Full-text search across indexed log text. Case-insensitive; supports complete words and phrases, fuzzy matches (`AUTO`), and partial words of at least 3 characters through an `ngram` subfield. Exact phrase matches and `message` matches receive extra weight. |
 | `message` | String | Phrase match on the log message |
 | `service`, `level`, `event_type`, `environment`, `country`, `status`, `source_format` | String | Exact Elasticsearch term filters |
 | `user_id`, `session_id`, `product_id`, `order_id`, `payment_id` | String | Exact identifier filters |
@@ -31,6 +31,18 @@ curl.exe -i --get "http://127.0.0.1:5000/api/v1/logs/search" `
 | `size` | Integer | 1–100 results per page, default `25` |
 
 Provided filters are combined with AND. The requested page must end within Elasticsearch's first 10,000 results, so `page × size` must be at most `10000`.
+
+The index template copies string-valued log fields into `search_all`. A lowercase
+standard analyzer handles words and punctuation; an `ngram` subfield indexes
+3–20 character fragments so a query can match a substring inside a word.
+`multi_match` searches the full-text field with `fuzziness: AUTO`, a partial
+match clause, and a phrase clause for relevance. This avoids leading-wildcard
+queries, which are more expensive.
+
+The versioned template is installed by Logstash. Elasticsearch does not apply
+mapping changes retroactively, so existing documents must be reindexed into
+`logs-ecom-v2-*` before partial-word search is available for them. The original
+`logs-ecom-*` indices are retained during migration.
 
 ## Responses
 
@@ -59,13 +71,15 @@ Example `200` response with zero matches.
 
 | Scenario | Observed |
 | --- | --- |
-| Text query combined with exact service and HTTP-status filters against live Elasticsearch | `200`, with the expected single matching document |
+| Fuzzy typo (`datavase`), case-insensitive (`GATEWAY`), phrase (`api gateway`) and mid-word partial (`ateway`) queries against the local v2 indices | `200`, with matching results |
 | Text filters, date bounds, pagination, defaults and no-match behavior | Passed in the backend search tests |
 | Invalid page size, result window, Elasticsearch query and unavailable client | `422`, `400`, `400` and `503` as expected |
 | Unexpected search response shape | `500` with `{"error":"Failed to search logs"}` |
 | OpenAPI response documentation | Includes `200`, `400`, `422`, `500`, `502` and `503` |
 | Automatic `HEAD` with a test Elasticsearch client | `200` with an empty body |
 
-The live search used a temporary data stream matching `logs-ecom-*`; it was deleted after the test. The live cluster does not have the repository's `logs-ecom-template`, so a normal index write to that pattern is currently captured by Elasticsearch's built-in data-stream template. This is a deployment mismatch, not a search-handler failure.
+The local Kubernetes migration reindexed 14,363 documents into seven v2 indices.
+The original `logs-ecom-*` indices remain intact; new Logstash events are written
+to `logs-ecom-v2-*`.
 
 [Route and schemas](../App/backend/src/routes/SearchLogRoutes.py) · [Query implementation](../App/backend/src/controllers/SearchLogController.py) · [Ingestion results](post-stream-file.md) · [Audit report](README.md)

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: webapp
-          image: skandar55/monitoring-backend:latest
+          image: skandar55/monitoring-backend:fts-v2-2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

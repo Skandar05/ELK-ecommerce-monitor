@@ -43,3 +43,4 @@ dist/
 # Docker
 .docker/
 
+uploads/
