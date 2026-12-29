@@ -5,6 +5,7 @@ import { TopBar } from './pages/components/TopBar'
 import { Dashboard } from './pages/dashboard/Dashboard'
 import { LogImport } from './pages/imports/LogImport'
 import { ImportHistory } from './pages/importHistory/ImportHistory'
+import { LogSearch } from './pages/logSearch/LogSearch'
 
 const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
   overview: {
@@ -65,6 +66,8 @@ function App() {
           <LogImport />
         ) : activePage === 'importHistory' ? (
           <ImportHistory />
+        ) : activePage === 'logSearch' ? (
+          <LogSearch />
         ) : (
           <main className="placeholder-page">
             <section className="placeholder-card">
