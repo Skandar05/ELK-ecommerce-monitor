@@ -30,6 +30,18 @@ curl.exe -i --get "http://127.0.0.1:5000/api/v1/logs/search" `
 | `page` | Integer | 1-based page, default `1` |
 | `size` | Integer | 1–100 results per page, default `25` |
 
+Each successful search also records metadata in MongoDB: `id`, `query`,
+`filters`, `total_logs`, and `performed_at`. Log results are not stored in
+MongoDB.
+
+## Search history
+
+`GET /api/v1/logs/search/history?page=1&size=25&q=gateway`
+
+Returns saved search metadata ordered from newest to oldest. `q` filters the
+saved text query case-insensitively. `DELETE
+/api/v1/logs/search/history/{id}` removes one saved metadata entry.
+
 Provided filters are combined with AND. The requested page must end within Elasticsearch's first 10,000 results, so `page × size` must be at most `10000`.
 
 The index template copies string-valued log fields into `search_all`. A lowercase

@@ -6,6 +6,7 @@ from elasticsearch import ApiError, TransportError
 from flask import jsonify
 
 from src.config import elasticsearch
+from src.services.SearchHistoryService import SearchHistoryService
 
 
 logger = logging.getLogger(__name__)
@@ -109,6 +110,16 @@ def _build_query(parameters):
     return {"bool": boolean_query}
 
 
+def _history_filters(parameters):
+    excluded = {"q", "page", "size"}
+    filters = {}
+    for key, value in parameters.items():
+        if key in excluded or value is None or value == "":
+            continue
+        filters[key] = value
+    return filters
+
+
 def search_logs(parameters):
     client = elasticsearch.elasticsearch_client
     if client is None:
@@ -149,6 +160,14 @@ def search_logs(parameters):
             }
             for hit in response["hits"]["hits"]
         ]
+        try:
+            SearchHistoryService.record(
+                query=parameters.get("q", "").strip(),
+                filters=_history_filters(parameters),
+                total_logs=total,
+            )
+        except Exception:
+            logger.exception("Failed to record log search history")
     except ApiError as error:
         status = getattr(error.meta, "status", None)
         if status == 400:

@@ -10,6 +10,11 @@ from app import app
 class SearchLogApiTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        self.history_patcher = patch(
+            "src.controllers.SearchLogController.SearchHistoryService.record"
+        )
+        self.history_patcher.start()
+        self.addCleanup(self.history_patcher.stop)
 
     def test_search_supports_text_filters_date_bounds_and_pagination(self):
         elasticsearch_client = MagicMock(return_value=None)
@@ -150,6 +155,76 @@ class SearchLogApiTests(unittest.TestCase):
             query["bool"]["must"][0]["bool"]["minimum_should_match"],
             1,
         )
+
+    def test_search_records_only_query_filters_and_total_logs(self):
+        elasticsearch_client = MagicMock()
+        elasticsearch_client.search.return_value = {
+            "hits": {"total": {"value": 17, "relation": "eq"}, "hits": []}
+        }
+
+        with (
+            patch(
+                "src.config.elasticsearch.elasticsearch_client",
+                elasticsearch_client,
+            ),
+            patch(
+                "src.controllers.SearchLogController.SearchHistoryService.record"
+            ) as record_search,
+        ):
+            response = self.client.get(
+                "/api/v1/logs/search",
+                query_string={
+                    "q": "gateway",
+                    "service": "api-gateway",
+                    "page": "2",
+                    "size": "25",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        record_search.assert_called_once_with(
+            query="gateway",
+            filters={"service": "api-gateway"},
+            total_logs=17,
+        )
+
+    def test_search_history_endpoint_returns_saved_metadata(self):
+        history = [{
+            "id": "history-1",
+            "query": "gateway",
+            "filters": {"service": "api-gateway"},
+            "total_logs": 17,
+            "performed_at": "2026-12-29T12:00:00+00:00",
+        }]
+
+        with patch(
+            "src.controllers.SearchHistoryController.SearchHistoryService.search_history",
+            return_value={
+                "total": 1,
+                "page": 1,
+                "size": 25,
+                "pages": 1,
+                "results": history,
+            },
+        ):
+            response = self.client.get(
+                "/api/v1/logs/search/history",
+                query_string={"q": "gateway"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["results"], history)
+
+    def test_search_history_endpoint_deletes_one_entry(self):
+        with patch(
+            "src.controllers.SearchHistoryController.SearchHistoryService.delete"
+        ) as delete_search:
+            response = self.client.delete(
+                "/api/v1/logs/search/history/history-1"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        delete_search.assert_called_once_with("history-1")
 
     def test_search_validates_page_size_and_result_window(self):
         invalid_size = self.client.get(
