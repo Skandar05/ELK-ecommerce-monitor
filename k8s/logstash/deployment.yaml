@@ -26,7 +26,7 @@ spec:
                 sleep 2
               done
               curl --fail-with-body --show-error --silent \
-                -X PUT http://elasticsearch:9200/_index_template/logs-ecom-template \
+                -X PUT http://elasticsearch:9200/_index_template/logs-ecom-v2-template \
                 -H 'Content-Type: application/json' \
                 --data-binary @/template/index-template.json
           volumeMounts:

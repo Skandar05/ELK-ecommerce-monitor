@@ -57,12 +57,12 @@ class SearchLogApiTests(unittest.TestCase):
         self.assertEqual(payload["results"][0]["id"], "event-1")
 
         arguments = elasticsearch_client.search.call_args.kwargs
-        self.assertEqual(arguments["index"], "logs-ecom-*")
+        self.assertEqual(arguments["index"], "logs-ecom-v2-*")
         self.assertEqual(arguments["from_"], 10)
         self.assertEqual(arguments["size"], 10)
         query = arguments["query"]["bool"]
         self.assertEqual(
-            query["must"][0]["multi_match"]["query"],
+            query["must"][0]["bool"]["should"][0]["multi_match"]["query"],
             "payment timeout",
         )
         self.assertIn(
@@ -108,6 +108,47 @@ class SearchLogApiTests(unittest.TestCase):
         self.assertEqual(
             elasticsearch_client.search.call_args.kwargs["query"],
             {"match_all": {}},
+        )
+
+    def test_search_q_tolerates_spelling_mistakes(self):
+        elasticsearch_client = MagicMock()
+        elasticsearch_client.search.return_value = {
+            "hits": {"total": {"value": 0, "relation": "eq"}, "hits": []}
+        }
+
+        with patch(
+            "src.config.elasticsearch.elasticsearch_client",
+            elasticsearch_client,
+        ):
+            response = self.client.get(
+                "/api/v1/logs/search",
+                query_string={"q": "datavase"},
+            )
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        query = elasticsearch_client.search.call_args.kwargs["query"]
+        clauses = query["bool"]["must"][0]["bool"]["should"]
+        self.assertEqual(len(clauses), 3)
+        self.assertEqual(
+            clauses[0]["multi_match"]["query"],
+            "datavase",
+        )
+        self.assertEqual(clauses[0]["multi_match"]["fuzziness"], "AUTO")
+        self.assertEqual(clauses[0]["multi_match"]["operator"], "and")
+        self.assertEqual(
+            clauses[0]["multi_match"]["fields"],
+            ["search_all", "message^3"],
+        )
+        self.assertTrue(clauses[0]["multi_match"]["lenient"])
+        self.assertEqual(
+            clauses[1]["multi_match"]["fields"],
+            ["search_all.partial"],
+        )
+        self.assertEqual(clauses[1]["multi_match"]["operator"], "and")
+        self.assertEqual(clauses[2]["multi_match"]["type"], "phrase")
+        self.assertEqual(
+            query["bool"]["must"][0]["bool"]["minimum_should_match"],
+            1,
         )
 
     def test_search_validates_page_size_and_result_window(self):

@@ -9,7 +9,7 @@ from src.config import elasticsearch
 
 
 logger = logging.getLogger(__name__)
-INDEX_PATTERN = "logs-ecom-*"
+INDEX_PATTERN = "logs-ecom-v2-*"
 MAX_RESULT_WINDOW = 10_000
 FILTER_FIELDS = {
     "service": "service",
@@ -47,9 +47,35 @@ def _build_query(parameters):
     text = parameters.get("q", "").strip()
     if text:
         must.append({
-            "multi_match": {
-                "query": text,
-                "fields": ["message^3", "product_name", "user_agent"],
+            "bool": {
+                "should": [
+                    {
+                        "multi_match": {
+                            "query": text,
+                            "fields": ["search_all", "message^3"],
+                            "fuzziness": "AUTO",
+                            "operator": "and",
+                            "lenient": True,
+                        }
+                    },
+                    {
+                        "multi_match": {
+                            "query": text,
+                            "fields": ["search_all.partial"],
+                            "operator": "and",
+                            "boost": 0.5,
+                        }
+                    },
+                    {
+                        "multi_match": {
+                            "query": text,
+                            "fields": ["search_all^1", "message^4"],
+                            "type": "phrase",
+                            "boost": 4,
+                        }
+                    },
+                ],
+                "minimum_should_match": 1,
             }
         })
 

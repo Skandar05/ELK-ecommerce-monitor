@@ -8,7 +8,12 @@ from src.controllers.SearchLogController import search_logs as search_logs_contr
 class SearchLogQuerySchema(Schema):
     q = String(
         load_default="",
-        metadata={"description": "Plain-text search across message, product name, and user agent."},
+        metadata={
+            "description": (
+                "Full-text search with partial-word, fuzzy, and phrase matching "
+                "across indexed log text."
+            )
+        },
     )
     service = String()
     message = String(

@@ -207,7 +207,7 @@ class LogStatsApiTests(unittest.TestCase):
         self.assertFalse(payload["partial"])
 
         arguments = elasticsearch_client.search.call_args.kwargs
-        self.assertEqual(arguments["index"], "logs-ecom-*")
+        self.assertEqual(arguments["index"], "logs-ecom-v2-*")
         self.assertEqual(arguments["size"], 0)
         self.assertFalse(arguments["track_total_hits"])
         self.assertEqual(
