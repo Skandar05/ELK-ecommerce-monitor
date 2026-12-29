@@ -5,7 +5,8 @@ import { TopBar } from './pages/components/TopBar'
 import { Dashboard } from './pages/dashboard/Dashboard'
 import { LogImport } from './pages/imports/LogImport'
 import { ImportHistory } from './pages/importHistory/ImportHistory'
-import { LogSearch } from './pages/logSearch/LogSearch'
+import { LogSearch, type SearchCriteria } from './pages/logSearch/LogSearch'
+import { SearchHistory } from './pages/searchHistory/SearchHistory'
 
 const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
   overview: {
@@ -41,6 +42,10 @@ const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
 function App() {
   const [activePage, setActivePage] = useState<PageId>('overview')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [searchRerun, setSearchRerun] = useState<{
+    criteria: SearchCriteria
+    requestId: number
+  } | null>(null)
   const page = pageTitles[activePage]
 
   return (
@@ -67,7 +72,18 @@ function App() {
         ) : activePage === 'importHistory' ? (
           <ImportHistory />
         ) : activePage === 'logSearch' ? (
-          <LogSearch />
+          <LogSearch
+            key={searchRerun?.requestId ?? 'initial-search'}
+            rerun={searchRerun}
+          />
+        ) : activePage === 'searchHistory' ? (
+          <SearchHistory onRerun={(criteria) => {
+            setSearchRerun((current) => ({
+              criteria,
+              requestId: (current?.requestId ?? 0) + 1,
+            }))
+            setActivePage('logSearch')
+          }} />
         ) : (
           <main className="placeholder-page">
             <section className="placeholder-card">

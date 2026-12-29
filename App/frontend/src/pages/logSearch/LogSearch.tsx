@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { apiUrl, getApiError } from '../../services/api'
 import { Icon } from '../components/Icon'
 import './LogSearch.css'
 
 const PAGE_SIZE = 10
 
-interface SearchCriteria {
+export interface SearchCriteria {
   q: string
   service: string
   level: string
@@ -43,6 +43,13 @@ const emptyCriteria: SearchCriteria = {
   httpStatus: '',
   from: '',
   to: '',
+}
+
+interface LogSearchProps {
+  rerun?: {
+    criteria: SearchCriteria
+    requestId: number
+  } | null
 }
 
 function toApiDate(value: string): string {
@@ -96,8 +103,10 @@ function formatCount(value: number): string {
   return new Intl.NumberFormat('fr-FR').format(value)
 }
 
-export function LogSearch() {
-  const [criteria, setCriteria] = useState<SearchCriteria>(emptyCriteria)
+export function LogSearch({ rerun }: LogSearchProps) {
+  const [criteria, setCriteria] = useState<SearchCriteria>(
+    rerun?.criteria ?? emptyCriteria,
+  )
   const [lastSearch, setLastSearch] = useState<SearchParameters | null>(null)
   const [response, setResponse] = useState<SearchResponse | null>(null)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -107,9 +116,7 @@ export function LogSearch() {
   const requestController = useRef<AbortController | null>(null)
   const requestId = useRef(0)
 
-  useEffect(() => () => requestController.current?.abort(), [])
-
-  const executeSearch = async (parameters: SearchParameters) => {
+  const executeSearch = useCallback(async (parameters: SearchParameters) => {
     requestController.current?.abort()
     const controller = new AbortController()
     requestController.current = controller
@@ -139,7 +146,17 @@ export function LogSearch() {
     } finally {
       if (requestId.current === currentRequestId) setIsLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => () => requestController.current?.abort(), [])
+
+  useEffect(() => {
+    if (!rerun) return
+    const timer = window.setTimeout(() => {
+      void executeSearch({ ...rerun.criteria, page: 1 })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [executeSearch, rerun])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

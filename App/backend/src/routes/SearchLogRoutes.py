@@ -71,6 +71,38 @@ class SearchLogsResponseSchema(Schema):
     results = List(Nested(SearchLogResultSchema), required=True)
 
 
+class SearchHistoryRecordSchema(Schema):
+    id = String(required=True)
+    query = String(required=True)
+    filters = Raw(required=True)
+    total_logs = Integer(required=True)
+    performed_at = String(required=True)
+
+
+class SearchHistoryQuerySchema(Schema):
+    q = String(load_default="")
+    page = Integer(
+        load_default=1,
+        validate=validate.Range(min=1),
+    )
+    size = Integer(
+        load_default=25,
+        validate=validate.Range(min=1, max=100),
+    )
+
+
+class SearchHistoryResponseSchema(Schema):
+    total = Integer(required=True)
+    page = Integer(required=True)
+    size = Integer(required=True)
+    pages = Integer(required=True)
+    results = List(Nested(SearchHistoryRecordSchema), required=True)
+
+
+class SearchHistoryDeleteResponseSchema(Schema):
+    message = String(required=True)
+
+
 search_log_bp = APIBlueprint(
     "search_logs",
     __name__,
@@ -91,3 +123,22 @@ search_log_bp = APIBlueprint(
 })
 def search_logs(query_data):
     return search_logs_controller(query_data)
+
+
+@search_log_bp.get("/search/history")
+@search_log_bp.input(SearchHistoryQuerySchema, location="query")
+@search_log_bp.output(SearchHistoryResponseSchema)
+@search_log_bp.doc(responses={500: "Search history could not be loaded"})
+def search_history(query_data):
+    from src.controllers.SearchHistoryController import get_search_history
+
+    return get_search_history(query_data)
+
+
+@search_log_bp.delete("/search/history/<search_id>")
+@search_log_bp.output(SearchHistoryDeleteResponseSchema)
+@search_log_bp.doc(responses={404: "Search history entry not found"})
+def delete_search_history(search_id):
+    from src.controllers.SearchHistoryController import delete_search_history
+
+    return delete_search_history(search_id)
