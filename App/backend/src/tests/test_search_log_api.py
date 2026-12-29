@@ -151,6 +151,38 @@ class SearchLogApiTests(unittest.TestCase):
             1,
         )
 
+    def test_search_updates_existing_history_entry_when_history_id_is_given(self):
+        elasticsearch_client = MagicMock()
+        elasticsearch_client.search.return_value = {
+            "hits": {"total": {"value": 3, "relation": "eq"}, "hits": []}
+        }
+
+        with (
+            patch(
+                "src.config.elasticsearch.elasticsearch_client",
+                elasticsearch_client,
+            ),
+            patch(
+                "src.controllers.SearchLogController.SearchHistoryService.record"
+            ) as record_search,
+        ):
+            response = self.client.get(
+                "/api/v1/logs/search",
+                query_string={
+                    "q": "gateway",
+                    "service": "api-gateway",
+                    "history_id": "history-1",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        record_search.assert_called_once_with(
+            query="gateway",
+            filters={"service": "api-gateway"},
+            total_logs=3,
+            history_id="history-1",
+        )
+
     def test_search_validates_page_size_and_result_window(self):
         invalid_size = self.client.get(
             "/api/v1/logs/search",

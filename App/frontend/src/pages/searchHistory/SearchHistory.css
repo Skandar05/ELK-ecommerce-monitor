@@ -1,0 +1,207 @@
+.search-history-page {
+  flex: 1;
+  min-height: 0;
+  padding: 32px 34px 48px;
+  background: #f4f7fc;
+}
+
+.search-history-card {
+  max-width: 1280px;
+  overflow: hidden;
+  border: 1px solid #e7edf5;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(32, 49, 86, 0.04);
+}
+
+.search-history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 22px;
+  border-bottom: 1px solid #edf1f7;
+}
+
+.search-history-toolbar p {
+  margin: 0;
+  color: #8794a8;
+  font-size: 11px;
+  text-align: right;
+}
+
+.search-history-query {
+  width: min(430px, 100%);
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid #dfe6f0;
+  border-radius: 9px;
+  color: #8b99ae;
+}
+
+.search-history-query input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  color: #25334d;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+
+.search-history-error {
+  margin: 16px 22px 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+  color: #b4232a;
+  background: #fff5f5;
+  font-size: 12px;
+}
+
+.search-history-table-wrap {
+  overflow-x: auto;
+}
+
+.search-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.search-history-table th {
+  padding: 13px 16px;
+  border-bottom: 1px solid #edf1f7;
+  color: #8793a7;
+  background: #fafbfe;
+  font-size: 9px;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.search-history-table td {
+  padding: 15px 16px;
+  border-bottom: 1px solid #f0f3f8;
+  color: #59677d;
+  vertical-align: middle;
+}
+
+.history-row-clickable {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.history-row-clickable:hover,
+.history-row-clickable:focus {
+  background: #f7f9fd;
+  outline: none;
+}
+
+.history-query {
+  display: block;
+  max-width: 260px;
+  color: #25334d;
+  overflow-wrap: anywhere;
+}
+
+.history-filter-list {
+  max-width: 330px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.history-filter-list span {
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #5d6d85;
+  background: #f1f4f8;
+  font-size: 9px;
+}
+
+.history-no-filter {
+  color: #9aa5b6;
+  font-size: 10px;
+}
+
+.history-delete {
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #dfe6f0;
+  border-radius: 7px;
+  color: #9aa5b6;
+  background: #fff;
+  cursor: pointer;
+}
+
+.history-delete:hover {
+  border-color: #f1bfc1;
+  color: #c52b32;
+  background: #fff7f7;
+}
+
+.history-delete:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.search-history-empty {
+  height: 170px;
+  color: #8794a8 !important;
+  text-align: center !important;
+}
+
+.search-history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 22px;
+  color: #7d8ba3;
+  font-size: 11px;
+}
+
+.search-history-pagination div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.search-history-pagination button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #dfe6f0;
+  border-radius: 8px;
+  color: #526179;
+  background: #fff;
+  cursor: pointer;
+}
+
+.search-history-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 850px) {
+  .search-history-page {
+    padding: 20px 16px 36px;
+  }
+
+  .search-history-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .search-history-toolbar p {
+    text-align: left;
+  }
+
+  .search-history-query {
+    width: 100%;
+  }
+}

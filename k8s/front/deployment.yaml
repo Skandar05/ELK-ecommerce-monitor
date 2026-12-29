@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: monitoring-frontend
-          image: skandar55/monitoring-frontend:latest
+          image: skandar55/monitoring-frontend:search-history-rerun-v1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
