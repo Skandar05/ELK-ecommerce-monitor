@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import './LogImport.css'
 
 const ALLOWED_EXTENSIONS = ['.csv', '.json', '.txt']
-const MAX_SIZE = 100 * 1024 * 1024
+const MAX_SIZE = 200 * 1024 * 1024
 
 type ImportStatus = 'ready' | 'uploading' | 'streaming' | 'completed' | 'error'
 
@@ -49,7 +49,7 @@ export function LogImport() {
       )
     } else if (oversized.length > 0) {
       setGlobalError(
-        `${oversized.length} fichier(s) dépassent la taille maximale de 100 Mo.`,
+        `${oversized.length} fichier(s) dépassent la taille maximale de 200 Mo.`,
       )
     }
 

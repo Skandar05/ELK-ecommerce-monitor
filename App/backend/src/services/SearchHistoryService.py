@@ -10,12 +10,16 @@ MAX_HISTORY_RESULT_WINDOW = 10_000
 
 class SearchHistoryService:
     @staticmethod
-    def record(query, filters, total_logs):
+    def record(query, filters, total_logs, history_id=None):
         search = SearchHistory(
             query=query,
             filters=filters,
             total_logs=total_logs,
         )
+        if history_id:
+            updated = SearchHistoryRepository.update(history_id, search)
+            if updated is not None:
+                return updated
         return SearchHistoryRepository.create(search)
 
     @staticmethod

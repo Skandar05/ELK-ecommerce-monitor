@@ -12,7 +12,7 @@ from src.repositories.FileRepo import FileRepository
 from src.services.log_file_parser import iter_log_records
 
 
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".json", ".csv", ".txt"}
 CHUNK_SIZE = 1024 * 1024
 PREVIEW_LIMIT = 10
@@ -54,7 +54,7 @@ class FileService:
                         break
                     size_bytes += len(chunk)
                     if size_bytes > MAX_UPLOAD_BYTES:
-                        raise FileTooLargeError("File exceeds the 100 MB size limit")
+                        raise FileTooLargeError("File exceeds the 200 MB size limit")
                     target.write(chunk)
 
             log_count = FileService._count_logs(temporary_path, extension)

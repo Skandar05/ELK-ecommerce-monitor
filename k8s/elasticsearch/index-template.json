@@ -71,6 +71,30 @@
         "@timestamp": {
           "type": "date"
         },
+        "event_action": {
+          "type": "keyword",
+          "copy_to": "search_all"
+        },
+        "trace_id": {
+          "type": "keyword",
+          "copy_to": "search_all"
+        },
+        "correlation_id": {
+          "type": "keyword",
+          "copy_to": "search_all"
+        },
+        "request_id": {
+          "type": "keyword",
+          "copy_to": "search_all"
+        },
+        "unit_price": {
+          "type": "scaled_float",
+          "scaling_factor": 100
+        },
+        "host": {
+          "type": "keyword",
+          "copy_to": "search_all"
+        },
         "amount": {
           "type": "scaled_float",
           "scaling_factor": 100

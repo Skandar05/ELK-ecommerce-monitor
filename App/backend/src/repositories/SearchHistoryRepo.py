@@ -20,6 +20,22 @@ class SearchHistoryRepository:
         return SearchHistory.from_document(document)
 
     @staticmethod
+    def update(search_id, search):
+        try:
+            object_id = ObjectId(search_id)
+        except (InvalidId, TypeError):
+            return None
+        collection = SearchHistoryRepository._collection()
+        result = collection.update_one(
+            {"_id": object_id},
+            {"$set": search.to_document()},
+        )
+        if result.matched_count == 0:
+            return None
+        document = collection.find_one({"_id": object_id})
+        return SearchHistory.from_document(document)
+
+    @staticmethod
     def search(query, offset, size):
         collection = SearchHistoryRepository._collection()
         total = collection.count_documents(query)

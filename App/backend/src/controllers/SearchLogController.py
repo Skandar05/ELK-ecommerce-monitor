@@ -111,13 +111,12 @@ def _build_query(parameters):
 
 
 def _history_filters(parameters):
-    excluded = {"q", "page", "size"}
-    filters = {}
-    for key, value in parameters.items():
-        if key in excluded or value is None or value == "":
-            continue
-        filters[key] = value
-    return filters
+    excluded = {"q", "page", "size", "history_id"}
+    return {
+        key: value
+        for key, value in parameters.items()
+        if key not in excluded and value is not None and value != ""
+    }
 
 
 def search_logs(parameters):
@@ -165,6 +164,7 @@ def search_logs(parameters):
                 query=parameters.get("q", "").strip(),
                 filters=_history_filters(parameters),
                 total_logs=total,
+                history_id=parameters.get("history_id"),
             )
         except Exception:
             logger.exception("Failed to record log search history")

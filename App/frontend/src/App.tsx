@@ -7,6 +7,7 @@ import { LogImport } from './pages/imports/LogImport'
 import { ImportHistory } from './pages/importHistory/ImportHistory'
 import { LogSearch, type SearchCriteria } from './pages/logSearch/LogSearch'
 import { SearchHistory } from './pages/searchHistory/SearchHistory'
+import KibanaDashboard from './pages/Kibana/KibanaDashboard'
 
 const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
   overview: {
@@ -42,10 +43,8 @@ const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
 function App() {
   const [activePage, setActivePage] = useState<PageId>('overview')
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [searchRerun, setSearchRerun] = useState<{
-    criteria: SearchCriteria
-    requestId: number
-  } | null>(null)
+  const [rerunCriteria, setRerunCriteria] = useState<SearchCriteria | null>(null)
+  const [rerunRequest, setRerunRequest] = useState(0)
   const page = pageTitles[activePage]
 
   return (
@@ -73,17 +72,18 @@ function App() {
           <ImportHistory />
         ) : activePage === 'logSearch' ? (
           <LogSearch
-            key={searchRerun?.requestId ?? 'initial-search'}
-            rerun={searchRerun}
+            key={rerunRequest}
+            initialCriteria={rerunCriteria ?? undefined}
+            rerunRequest={rerunRequest}
           />
         ) : activePage === 'searchHistory' ? (
           <SearchHistory onRerun={(criteria) => {
-            setSearchRerun((current) => ({
-              criteria,
-              requestId: (current?.requestId ?? 0) + 1,
-            }))
+            setRerunCriteria(criteria)
+            setRerunRequest((request) => request + 1)
             setActivePage('logSearch')
           }} />
+        ) : activePage === 'kibana' ? (
+          <KibanaDashboard />
         ) : (
           <main className="placeholder-page">
             <section className="placeholder-card">

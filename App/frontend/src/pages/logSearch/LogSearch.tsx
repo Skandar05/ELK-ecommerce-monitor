@@ -14,6 +14,8 @@ export interface SearchCriteria {
   httpStatus: string
   from: string
   to: string
+  historyId?: string
+  extraFilters?: Record<string, unknown>
 }
 
 interface SearchParameters extends SearchCriteria {
@@ -79,6 +81,32 @@ function buildSearchUrl(parameters: SearchParameters): string {
   if (parameters.httpStatus.trim()) {
     query.set('http_status', parameters.httpStatus.trim())
   }
+  if (parameters.historyId) {
+    query.set('history_id', parameters.historyId)
+  }
+
+  const handledFilters = new Set([
+    'q',
+    'page',
+    'size',
+    'service',
+    'level',
+    'event_type',
+    'status',
+    'http_status',
+    'history_id',
+    'start',
+    'end',
+  ])
+  for (const [name, value] of Object.entries(parameters.extraFilters ?? {})) {
+    if (
+      handledFilters.has(name)
+      || value === null
+      || value === undefined
+      || value === ''
+    ) continue
+    query.set(name, String(value))
+  }
 
   return `${apiUrl('/api/v1/logs/search')}?${query.toString()}`
 }
@@ -103,9 +131,14 @@ function formatCount(value: number): string {
   return new Intl.NumberFormat('fr-FR').format(value)
 }
 
-export function LogSearch({ rerun }: LogSearchProps) {
+interface LogSearchProps {
+  initialCriteria?: SearchCriteria
+  rerunRequest?: number
+}
+
+export function LogSearch({ initialCriteria, rerunRequest }: LogSearchProps) {
   const [criteria, setCriteria] = useState<SearchCriteria>(
-    rerun?.criteria ?? emptyCriteria,
+    initialCriteria ?? emptyCriteria,
   )
   const [lastSearch, setLastSearch] = useState<SearchParameters | null>(null)
   const [response, setResponse] = useState<SearchResponse | null>(null)
@@ -151,12 +184,12 @@ export function LogSearch({ rerun }: LogSearchProps) {
   useEffect(() => () => requestController.current?.abort(), [])
 
   useEffect(() => {
-    if (!rerun) return
+    if (!initialCriteria || !rerunRequest) return
     const timer = window.setTimeout(() => {
-      void executeSearch({ ...rerun.criteria, page: 1 })
+      void executeSearch({ ...initialCriteria, page: 1 })
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [executeSearch, rerun])
+  }, [executeSearch, initialCriteria, rerunRequest])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

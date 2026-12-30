@@ -55,6 +55,15 @@ class SearchLogQuerySchema(Schema):
         validate=validate.Range(min=1, max=100),
         metadata={"description": "Page size (1-100)."},
     )
+    history_id = String(
+        load_default=None,
+        metadata={
+            "description": (
+                "Existing search-history identifier to update instead of "
+                "creating a new entry."
+            )
+        },
+    )
 
 
 class SearchLogResultSchema(Schema):
@@ -81,10 +90,7 @@ class SearchHistoryRecordSchema(Schema):
 
 class SearchHistoryQuerySchema(Schema):
     q = String(load_default="")
-    page = Integer(
-        load_default=1,
-        validate=validate.Range(min=1),
-    )
+    page = Integer(load_default=1, validate=validate.Range(min=1))
     size = Integer(
         load_default=25,
         validate=validate.Range(min=1, max=100),
