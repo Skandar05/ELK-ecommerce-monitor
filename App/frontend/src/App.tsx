@@ -7,6 +7,7 @@ import { LogImport } from './pages/imports/LogImport'
 import { ImportHistory } from './pages/importHistory/ImportHistory'
 import { LogSearch, type SearchCriteria } from './pages/logSearch/LogSearch'
 import { SearchHistory } from './pages/searchHistory/SearchHistory'
+import KibanaDashboard from './pages/Kibana/KibanaDashboard'
 
 const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
   overview: {
@@ -81,6 +82,8 @@ function App() {
             setRerunRequest((request) => request + 1)
             setActivePage('logSearch')
           }} />
+        ) : activePage === 'kibana' ? (
+          <KibanaDashboard />
         ) : (
           <main className="placeholder-page">
             <section className="placeholder-card">
