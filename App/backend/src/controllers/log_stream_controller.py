@@ -63,7 +63,7 @@ def stream_file_to_logstash(file_id):
     try:
         host = os.getenv("LOGSTASH_HOST", "logstash")
         try:
-            timeout = float(os.getenv("LOGSTASH_TIMEOUT", "30"))
+            timeout = float(os.getenv("LOGSTASH_TIMEOUT", "600"))
             if timeout <= 0:
                 raise ValueError
         except (TypeError, ValueError):

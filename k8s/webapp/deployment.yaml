@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: webapp
-          image: skandar55/monitoring-backend:search-history-rerun-v1
+          image: skandar55/monitoring-backend:stream-fix-v1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
