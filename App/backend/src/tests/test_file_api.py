@@ -100,6 +100,12 @@ class MemoryDatabase:
 
 
 class FileApiTests(unittest.TestCase):
+    def test_root_route(self):
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["name"], "ELK ecommerce monitor API")
+
     def setUp(self):
         self.database = MemoryDatabase()
         self.database_patch = patch.object(MongoDB, "db", self.database)

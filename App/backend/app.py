@@ -42,6 +42,10 @@ def health():
     return result, status
 
 
+@app.get("/")
+def index():
+    return {"name": "ELK ecommerce monitor API", "docs": "/docs"}, 200
+
 @app.errorhandler(RequestEntityTooLarge)
 def request_too_large(_error):
     return {"error": "Request exceeds the 100 MB file upload limit"}, 413
