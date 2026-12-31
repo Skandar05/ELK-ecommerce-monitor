@@ -150,7 +150,7 @@ def search_history(query_data):
 @search_log_bp.output(SearchHistoryDeleteResponseSchema)
 @search_log_bp.doc(responses={404: "Search history entry not found"})
 @auth_required()
-@roles_required("admin")
+@roles_accepted("admin", "analyste")
 def delete_search_history(search_id):
     from src.controllers.SearchHistoryController import delete_search_history
 

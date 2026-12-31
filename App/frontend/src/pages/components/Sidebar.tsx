@@ -16,7 +16,6 @@ interface SidebarProps {
   isOpen: boolean
   onNavigate: (page: PageId) => void
   onClose: () => void
-  role: string | null
 }
 
 const navigation: { id: PageId; label: string; icon: IconName }[] = [
@@ -42,7 +41,6 @@ export function Sidebar({
   isOpen,
   onNavigate,
   onClose,
-  role,
 }: SidebarProps) {
   const [health, setHealth] = useState<ServiceHealth>('checking')
   const [checkedAt, setCheckedAt] = useState<Date | null>(null)
@@ -119,9 +117,7 @@ export function Sidebar({
           <div>
             <p className="sidebar-label">Espace de travail</p>
             <nav className="sidebar-nav" aria-label="Navigation principale">
-              {navigation
-                .filter((item) => role === 'admin' || !['imports', 'importHistory', 'administration'].includes(item.id))
-                .map((item) => (
+              {navigation.map((item) => (
                 <button
                   aria-current={activePage === item.id ? 'page' : undefined}
                   className={`sidebar-link ${activePage === item.id ? 'is-active' : ''}`}
@@ -132,7 +128,7 @@ export function Sidebar({
                   <Icon name={item.icon} size={19} />
                   <span>{item.label}</span>
                 </button>
-                ))}
+              ))}
             </nav>
           </div>
 

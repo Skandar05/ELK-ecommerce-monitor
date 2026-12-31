@@ -45,7 +45,7 @@ file_bp = APIBlueprint(
     500: "Upload could not be completed",
 })
 @auth_required()
-@roles_required("admin")
+@roles_accepted("admin", "analyste")
 def create_file(files_data):
     return upload_file_controller(files_data["file"])
 
@@ -103,7 +103,7 @@ def preview_file(file_id):
     500: "File could not be updated",
 })
 @auth_required()
-@roles_required("admin")
+@roles_accepted("admin", "analyste")
 def patch_file(file_id, json_data):
     return update_file_controller(file_id, json_data)
 
@@ -117,7 +117,7 @@ def patch_file(file_id, json_data):
     500: "File could not be updated",
 })
 @auth_required()
-@roles_required("admin")
+@roles_accepted("admin", "analyste")
 def put_file(file_id, json_data):
     return update_file_controller(file_id, json_data)
 
@@ -127,7 +127,7 @@ def put_file(file_id, json_data):
 @file_bp.output(MessageSchema)
 @file_bp.doc(responses={404: "File not found", 500: "File could not be deleted"})
 @auth_required()
-@roles_required("admin")
+@roles_accepted("admin", "analyste")
 def delete_file(file_id):
     return delete_file_controller(file_id)
 
@@ -141,6 +141,6 @@ def delete_file(file_id):
     502: "Logstash could not receive the log records",
 })
 @auth_required()
-@roles_required("admin")
+@roles_accepted("admin", "analyste")
 def stream_file(file_id):
     return stream_file_controller(file_id)

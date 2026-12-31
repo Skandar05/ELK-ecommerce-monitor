@@ -69,7 +69,6 @@ function App() {
       <Sidebar
         activePage={activePage}
         isOpen={sidebarOpen}
-        role={role}
         onNavigate={(nextPage) => {
           setActivePage(nextPage)
           setSidebarOpen(false)
