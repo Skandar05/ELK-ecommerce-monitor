@@ -10,6 +10,11 @@ from app import app
 class SearchLogApiTests(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
+        self.history_patcher = patch(
+            "src.controllers.SearchLogController.SearchHistoryService.record"
+        )
+        self.history_patcher.start()
+        self.addCleanup(self.history_patcher.stop)
 
     def test_search_supports_text_filters_date_bounds_and_pagination(self):
         elasticsearch_client = MagicMock(return_value=None)

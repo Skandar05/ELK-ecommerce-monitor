@@ -47,6 +47,13 @@ const emptyCriteria: SearchCriteria = {
   to: '',
 }
 
+interface LogSearchProps {
+  rerun?: {
+    criteria: SearchCriteria
+    requestId: number
+  } | null
+}
+
 function toApiDate(value: string): string {
   return value ? new Date(value).toISOString() : ''
 }
