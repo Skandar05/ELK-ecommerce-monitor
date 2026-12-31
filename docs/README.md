@@ -61,4 +61,4 @@ The following caveat records the cluster state during the 8 December audit, befo
 
 The standard API tests use an in-memory MongoDB repository fixture and mocked Logstash socket; they do not prove live MongoDB/Redis health. Health route behavior was tested with healthy and unavailable dependency clients. The live cluster was left unchanged during the 8 December audit.
 
-[File/health tests](../App/backend/src/tests/test_file_api.py) · [Search tests](../App/backend/src/tests/test_search_log_api.py) · [Logstash TCP pipeline](../k8s/logstash/pipeline/tcp.conf) · [Index template](../k8s/elasticsearch/index-template.json)
+[File/health tests](../App/backend/src/tests/test_file_api.py) · [Search tests](../App/backend/src/tests/test_search_log_api.py) · [Logstash TCP pipeline](../k8s/logstash/pipeline/tcp.conf) · [Index template](../k8s/elasticsearch/index-template.template)

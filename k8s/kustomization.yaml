@@ -20,4 +20,4 @@ resources:
 configMapGenerator:
   - name: elasticsearch-index-template
     files:
-      - elasticsearch/index-template.json
+      - index-template.json=elasticsearch/index-template.template
