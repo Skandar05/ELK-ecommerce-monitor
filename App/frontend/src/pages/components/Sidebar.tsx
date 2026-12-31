@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react'
-import { apiUrl } from '../../services/api'
 import { Icon, type IconName } from './Icon'
 
 export type PageId =
@@ -16,6 +14,7 @@ interface SidebarProps {
   isOpen: boolean
   onNavigate: (page: PageId) => void
   onClose: () => void
+  role: string | null
 }
 
 const navigation: { id: PageId; label: string; icon: IconName }[] = [
@@ -28,72 +27,13 @@ const navigation: { id: PageId; label: string; icon: IconName }[] = [
   { id: 'administration', label: 'Administration', icon: 'settings' },
 ]
 
-type ServiceHealth = 'checking' | 'healthy' | 'unhealthy'
-
-interface HealthResponse {
-  mongo?: string
-  elasticsearch?: string
-  redis?: string
-}
-
 export function Sidebar({
   activePage,
   isOpen,
   onNavigate,
   onClose,
+  role,
 }: SidebarProps) {
-  const [health, setHealth] = useState<ServiceHealth>('checking')
-  const [checkedAt, setCheckedAt] = useState<Date | null>(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    let active = true
-
-    const checkHealth = async () => {
-      try {
-        const response = await fetch(apiUrl('/api/health'), {
-          signal: controller.signal,
-          cache: 'no-store',
-        })
-        if (!response.ok) {
-          throw new Error(`Health check returned ${response.status}`)
-        }
-
-        const result = await response.json() as HealthResponse
-        const services: (keyof HealthResponse)[] = [
-          'mongo',
-          'elasticsearch',
-          'redis',
-        ]
-        const allHealthy = services.every((service) => result[service] === 'healthy')
-        if (active) {
-          setHealth(allHealthy ? 'healthy' : 'unhealthy')
-          setCheckedAt(new Date())
-        }
-      } catch {
-        if (active && !controller.signal.aborted) {
-          setHealth('unhealthy')
-          setCheckedAt(new Date())
-        }
-      }
-    }
-
-    void checkHealth()
-    const intervalId = window.setInterval(checkHealth, 60_000)
-    return () => {
-      active = false
-      controller.abort()
-      window.clearInterval(intervalId)
-    }
-  }, [])
-
-  const updatedLabel = checkedAt
-    ? `Vérifié à ${new Intl.DateTimeFormat('fr-FR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(checkedAt)}`
-    : 'Vérification en cours'
-
   return (
     <>
       <button
@@ -117,7 +57,9 @@ export function Sidebar({
           <div>
             <p className="sidebar-label">Espace de travail</p>
             <nav className="sidebar-nav" aria-label="Navigation principale">
-              {navigation.map((item) => (
+              {navigation
+                .filter((item) => item.id !== 'administration')
+                .map((item) => (
                 <button
                   aria-current={activePage === item.id ? 'page' : undefined}
                   className={`sidebar-link ${activePage === item.id ? 'is-active' : ''}`}
@@ -128,32 +70,36 @@ export function Sidebar({
                   <Icon name={item.icon} size={19} />
                   <span>{item.label}</span>
                 </button>
-              ))}
+                ))}
             </nav>
           </div>
 
-          <div className="sidebar-status">
-            <p className="sidebar-label">État du système</p>
-            <div className="service-state" role="status" aria-live="polite">
-              <span
-                className={`service-dot ${
-                  health === 'healthy'
-                    ? 'is-healthy'
-                    : health === 'unhealthy'
-                      ? 'is-unhealthy'
-                      : ''
-                }`}
-              />
-              <span>
-                {health === 'healthy'
-                  ? 'Tous les services opérationnels'
-                  : health === 'unhealthy'
-                    ? 'Services indisponibles'
-                    : 'Vérification des services'}
-              </span>
+          {role === 'admin' && (
+            <div>
+              <p className="sidebar-label">Espace admin</p>
+              <nav className="sidebar-nav" aria-label="Navigation administration">
+                <button
+                  aria-current={activePage === 'overview' ? 'page' : undefined}
+                  className={`sidebar-link ${activePage === 'overview' ? 'is-active' : ''}`}
+                  onClick={() => onNavigate('overview')}
+                  type="button"
+                >
+                  <Icon name="chart" size={19} />
+                  <span>Monitoring</span>
+                </button>
+                <button
+                  aria-current={activePage === 'administration' ? 'page' : undefined}
+                  className={`sidebar-link ${activePage === 'administration' ? 'is-active' : ''}`}
+                  onClick={() => onNavigate('administration')}
+                  type="button"
+                >
+                  <Icon name="settings" size={19} />
+                  <span>Administration</span>
+                </button>
+              </nav>
             </div>
-            <p className="service-updated">{updatedLabel}</p>
-          </div>
+          )}
+
         </div>
       </aside>
     </>
