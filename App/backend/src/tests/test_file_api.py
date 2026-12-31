@@ -107,6 +107,10 @@ class FileApiTests(unittest.TestCase):
         self.assertEqual(response.get_json()["name"], "ELK ecommerce monitor API")
 
     def setUp(self):
+        self.testing_patch = patch.dict(app.config, {"TESTING": True})
+        self.testing_patch.start()
+        self.addCleanup(self.testing_patch.stop)
+
         self.database = MemoryDatabase()
         self.database_patch = patch.object(MongoDB, "db", self.database)
         self.database_patch.start()

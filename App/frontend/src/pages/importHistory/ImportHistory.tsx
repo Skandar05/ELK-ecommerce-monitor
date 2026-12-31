@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiUrl, getApiError } from '../../services/api'
+import { apiUrl, authFetch, getApiError } from '../../services/api'
 import { Icon } from '../components/Icon'
 import { Popup } from './popup/popup'
 import './ImportHistory.css'
@@ -63,7 +63,7 @@ export function ImportHistory() {
       setLoading(true)
       setError(null)
       try {
-        const response = await fetch(
+        const response = await authFetch(
           apiUrl(`/api/v1/files/history?${params.toString()}`),
           { signal: controller.signal },
         )

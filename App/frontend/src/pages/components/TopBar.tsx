@@ -4,9 +4,12 @@ interface TopBarProps {
   title: string
   subtitle: string
   onMenuClick: () => void
+  email: string | null
+  role: string | null
+  onLogout: () => void
 }
 
-export function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
+export function TopBar({ title, subtitle, onMenuClick, email, role, onLogout }: TopBarProps) {
   return (
     <header className="topbar">
       <button
@@ -27,11 +30,11 @@ export function TopBar({ title, subtitle, onMenuClick }: TopBarProps) {
           <Icon name="bell" size={19} />
           <span className="notification-dot" />
         </button>
-        <button className="profile-button" type="button" aria-label="Profil de Alex Martin">
-          <span className="profile-avatar">AM</span>
+        <button className="profile-button" type="button" aria-label="Se déconnecter" onClick={onLogout}>
+          <span className="profile-avatar">{(email ?? 'Utilisateur').slice(0, 2).toUpperCase()}</span>
           <span className="profile-copy">
-            <span className="profile-name">Alex Martin</span>
-            <span className="profile-role">Administrateur</span>
+            <span className="profile-name">{email ?? 'Utilisateur'}</span>
+            <span className="profile-role">{role === 'admin' ? 'Administrateur' : 'Analyste'}</span>
           </span>
           <span className="profile-chevron">
             <Icon name="chevron" size={16} />

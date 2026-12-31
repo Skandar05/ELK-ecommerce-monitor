@@ -9,6 +9,10 @@ from app import app
 
 class SearchLogApiTests(unittest.TestCase):
     def setUp(self):
+        self.testing_patch = patch.dict(app.config, {"TESTING": True})
+        self.testing_patch.start()
+        self.addCleanup(self.testing_patch.stop)
+
         self.client = app.test_client()
         self.history_patcher = patch(
             "src.controllers.SearchLogController.SearchHistoryService.record"

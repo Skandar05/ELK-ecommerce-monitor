@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiUrl, getApiError } from '../../services/api'
+import { apiUrl, authFetch, getApiError } from '../../services/api'
 import { Icon } from '../components/Icon'
 import type { SearchCriteria } from '../logSearch/LogSearch'
 import './SearchHistory.css'
@@ -86,7 +86,7 @@ export function SearchHistory({ onRerun }: SearchHistoryProps) {
       if (query.trim()) parameters.set('q', query.trim())
 
       try {
-        const response = await fetch(
+        const response = await authFetch(
           apiUrl(`/api/v1/logs/search/history?${parameters.toString()}`),
           { signal: controller.signal },
         )
@@ -113,7 +113,7 @@ export function SearchHistory({ onRerun }: SearchHistoryProps) {
     setDeleting(record.id)
     setError(null)
     try {
-      const response = await fetch(
+      const response = await authFetch(
         apiUrl(`/api/v1/logs/search/history/${record.id}`),
         { method: 'DELETE' },
       )

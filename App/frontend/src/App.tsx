@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './App.css'
+import { clearAuth, getAuthEmail, getAuthRole, getAuthToken } from './services/api'
 import { Sidebar, type PageId } from './pages/components/Sidebar'
 import { TopBar } from './pages/components/TopBar'
 import { Dashboard } from './pages/dashboard/Dashboard'
@@ -8,6 +9,7 @@ import { ImportHistory } from './pages/importHistory/ImportHistory'
 import { LogSearch, type SearchCriteria } from './pages/logSearch/LogSearch'
 import { SearchHistory } from './pages/searchHistory/SearchHistory'
 import KibanaDashboard from './pages/Kibana/KibanaDashboard'
+import { Login } from './pages/components/Login'
 
 const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
   overview: {
@@ -41,17 +43,33 @@ const pageTitles: Record<PageId, { title: string; subtitle: string }> = {
 }
 
 function App() {
+  const [token, setToken] = useState(getAuthToken)
+  const [role, setRole] = useState(getAuthRole)
+  const [email, setEmail] = useState(getAuthEmail)
   const [activePage, setActivePage] = useState<PageId>('overview')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [rerunCriteria, setRerunCriteria] = useState<SearchCriteria | null>(null)
   const [rerunRequest, setRerunRequest] = useState(0)
   const page = pageTitles[activePage]
 
+  if (!token) {
+    return (
+      <Login
+        onAuthenticated={(nextToken, nextRole, nextEmail) => {
+          setToken(nextToken)
+          setRole(nextRole)
+          setEmail(nextEmail)
+        }}
+      />
+    )
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
         activePage={activePage}
         isOpen={sidebarOpen}
+        role={role}
         onNavigate={(nextPage) => {
           setActivePage(nextPage)
           setSidebarOpen(false)
@@ -63,6 +81,14 @@ function App() {
           title={page.title}
           subtitle={page.subtitle}
           onMenuClick={() => setSidebarOpen(true)}
+          email={email}
+          role={role}
+          onLogout={() => {
+            clearAuth()
+            setToken(null)
+            setRole(null)
+            setEmail(null)
+          }}
         />
         {activePage === 'overview' ? (
           <Dashboard onNavigate={() => setActivePage('logSearch')} />

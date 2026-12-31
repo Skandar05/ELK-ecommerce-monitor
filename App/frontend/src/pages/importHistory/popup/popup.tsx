@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiUrl, getApiError } from '../../../services/api'
+import { apiUrl, authFetch, getApiError } from '../../../services/api'
 import { Icon } from '../../components/Icon'
 import './popup.css'
 
@@ -105,7 +105,7 @@ export function Popup({ fileId, filename, format, status, importDate, size, onCl
       setLoading(true)
       setError(null)
       try {
-        const response = await fetch(
+        const response = await authFetch(
           apiUrl(`/api/v1/files/${encodeURIComponent(fileId)}/preview`),
           { signal: controller.signal },
         )

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { apiUrl, getApiError } from '../../services/api'
+import { apiUrl, authFetch, getApiError } from '../../services/api'
 import { Icon } from '../components/Icon'
 import './LogSearch.css'
 
@@ -161,7 +161,7 @@ export function LogSearch({ initialCriteria, rerunRequest }: LogSearchProps) {
     setError(null)
 
     try {
-      const result = await fetch(buildSearchUrl(parameters), {
+      const result = await authFetch(buildSearchUrl(parameters), {
         signal: controller.signal,
       })
       if (!result.ok) throw new Error(await getApiError(result))

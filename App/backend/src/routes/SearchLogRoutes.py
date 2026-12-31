@@ -1,5 +1,6 @@
 from apiflask import APIBlueprint, Schema
 from apiflask.fields import Boolean, Integer, List, Nested, Raw, String
+from src.security_decorators import auth_required, roles_accepted, roles_required
 from marshmallow import validate
 
 from src.controllers.SearchLogController import search_logs as search_logs_controller
@@ -127,6 +128,8 @@ search_log_bp = APIBlueprint(
     503: "Elasticsearch is not available",
     500: "Unexpected search failure",
 })
+@auth_required()
+@roles_accepted("admin", "analyste")
 def search_logs(query_data):
     return search_logs_controller(query_data)
 
@@ -135,6 +138,8 @@ def search_logs(query_data):
 @search_log_bp.input(SearchHistoryQuerySchema, location="query")
 @search_log_bp.output(SearchHistoryResponseSchema)
 @search_log_bp.doc(responses={500: "Search history could not be loaded"})
+@auth_required()
+@roles_accepted("admin", "analyste")
 def search_history(query_data):
     from src.controllers.SearchHistoryController import get_search_history
 
@@ -144,6 +149,8 @@ def search_history(query_data):
 @search_log_bp.delete("/search/history/<search_id>")
 @search_log_bp.output(SearchHistoryDeleteResponseSchema)
 @search_log_bp.doc(responses={404: "Search history entry not found"})
+@auth_required()
+@roles_required("admin")
 def delete_search_history(search_id):
     from src.controllers.SearchHistoryController import delete_search_history
 

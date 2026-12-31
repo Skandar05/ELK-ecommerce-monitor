@@ -45,6 +45,10 @@ def empty_aggregation_response():
 
 class LogStatsApiTests(unittest.TestCase):
     def setUp(self):
+        self.testing_patch = patch.dict(app.config, {"TESTING": True})
+        self.testing_patch.start()
+        self.addCleanup(self.testing_patch.stop)
+
         self.client = app.test_client()
 
     def test_stats_aggregate_generated_log_fields_and_comparison(self):

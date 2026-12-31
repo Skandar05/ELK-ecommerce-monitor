@@ -1,5 +1,6 @@
 from apiflask import APIBlueprint, Schema
 from apiflask.fields import Boolean, Float, Integer, List, Nested, Raw, String
+from src.security_decorators import auth_required, roles_accepted
 from marshmallow import validate
 
 from src.controllers.LogStatsController import get_log_stats
@@ -145,5 +146,7 @@ log_stats_bp = APIBlueprint(
     503: "Elasticsearch is not available",
     500: "Unexpected statistics failure",
 })
+@auth_required()
+@roles_accepted("admin", "analyste")
 def log_stats(query_data):
     return get_log_stats(query_data)

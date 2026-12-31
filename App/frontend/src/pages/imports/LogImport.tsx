@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react'
-import { apiUrl, getApiError } from '../../services/api'
+import { apiUrl, authFetch, getApiError } from '../../services/api'
 import { Icon } from '../components/Icon'
 import './LogImport.css'
 
@@ -91,7 +91,7 @@ export function LogImport() {
 
       try {
         updateItem(index, { status: 'uploading', message: 'Téléversement...' })
-        const uploadResponse = await fetch(apiUrl('/api/v1/files/'), {
+        const uploadResponse = await authFetch(apiUrl('/api/v1/files/'), {
           method: 'POST',
           body: form,
         })
@@ -102,7 +102,7 @@ export function LogImport() {
         if (!upload.id) throw new Error("L’API n’a pas retourné l’identifiant du fichier.")
 
         updateItem(index, { status: 'streaming', message: 'Envoi vers Logstash...' })
-        const streamResponse = await fetch(
+        const streamResponse = await authFetch(
           apiUrl(`/api/v1/files/${upload.id}/stream`),
           { method: 'POST' },
         )

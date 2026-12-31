@@ -1,4 +1,5 @@
 from apiflask import APIBlueprint
+from src.security_decorators import auth_required, roles_accepted, roles_required
 
 from src.controllers.file_controller import (
     delete_file as delete_file_controller,
@@ -43,6 +44,8 @@ file_bp = APIBlueprint(
     422: "Missing or invalid multipart upload",
     500: "Upload could not be completed",
 })
+@auth_required()
+@roles_required("admin")
 def create_file(files_data):
     return upload_file_controller(files_data["file"])
 
@@ -50,6 +53,8 @@ def create_file(files_data):
 @file_bp.get("/")
 @file_bp.output(FileMetadataSchema(many=True), schema_name="FileListResponse")
 @file_bp.doc(responses={500: "Files could not be listed"})
+@auth_required()
+@roles_accepted("admin", "analyste")
 def get_files():
     return get_files_controller()
 
@@ -62,6 +67,8 @@ def get_files():
     422: "Invalid file history search parameters",
     500: "File import history could not be searched",
 })
+@auth_required()
+@roles_accepted("admin", "analyste")
 def search_file_history(query_data):
     return search_file_history_controller(query_data)
 
@@ -69,6 +76,8 @@ def search_file_history(query_data):
 @file_bp.get("/<file_id>")
 @file_bp.output(FileMetadataSchema, schema_name="FileDetailResponse")
 @file_bp.doc(responses={404: "File not found", 500: "File could not be retrieved"})
+@auth_required()
+@roles_accepted("admin", "analyste")
 def get_file(file_id):
     return get_file_controller(file_id)
 
@@ -79,6 +88,8 @@ def get_file(file_id):
     404: "File or stored upload content not found",
     500: "File preview could not be generated",
 })
+@auth_required()
+@roles_accepted("admin", "analyste")
 def preview_file(file_id):
     return preview_file_controller(file_id)
 
@@ -91,6 +102,8 @@ def preview_file(file_id):
     404: "File not found",
     500: "File could not be updated",
 })
+@auth_required()
+@roles_required("admin")
 def patch_file(file_id, json_data):
     return update_file_controller(file_id, json_data)
 
@@ -103,6 +116,8 @@ def patch_file(file_id, json_data):
     404: "File not found",
     500: "File could not be updated",
 })
+@auth_required()
+@roles_required("admin")
 def put_file(file_id, json_data):
     return update_file_controller(file_id, json_data)
 
@@ -111,6 +126,8 @@ def put_file(file_id, json_data):
 @file_bp.delete("/<file_id>")
 @file_bp.output(MessageSchema)
 @file_bp.doc(responses={404: "File not found", 500: "File could not be deleted"})
+@auth_required()
+@roles_required("admin")
 def delete_file(file_id):
     return delete_file_controller(file_id)
 
@@ -123,5 +140,7 @@ def delete_file(file_id):
     500: "File streaming could not be started",
     502: "Logstash could not receive the log records",
 })
+@auth_required()
+@roles_required("admin")
 def stream_file(file_id):
     return stream_file_controller(file_id)

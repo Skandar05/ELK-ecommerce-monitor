@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { apiUrl, getApiError } from '../../services/api'
+import { apiUrl, authFetch, getApiError } from '../../services/api'
 import { Icon, type IconName } from '../components/Icon'
 import './Dashboard.css'
 import type {
@@ -144,7 +144,7 @@ function useDashboardStats(
       setLoading(true)
       setError(null)
       try {
-        const response = await fetch(
+        const response = await authFetch(
           apiUrl(`/api/v1/logs/stats?${query.toString()}`),
           { signal: controller.signal },
         )
